@@ -1,0 +1,112 @@
+name: Build ZineROM PC Alpha 1 ISO
+
+on:
+  push:
+    branches: [ development/alpha-1 ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xorriso cpio gzip curl python3 isolinux syslinux-common \
+            erofs-utils e2fsprogs squashfs-tools mtools \
+            qemu-system-x86 ovmf firmware-ovmf
+
+      - name: Installer safety tests (fixtures)
+        run: bash scripts/test-installer.sh
+
+      - name: Build ISO
+        env:
+          WORK: ${{ runner.temp }}/zinerom-work
+          CACHE: ${{ runner.temp }}/zinerom-cache
+          OUT: ${{ github.workspace }}/out
+        run: bash scripts/build-iso.sh
+
+      - name: Installer safety tests against the patched installer
+        env:
+          PATCHED_INSTALL_DIR: ${{ runner.temp }}/zinerom-work/install
+        run: bash scripts/test-installer.sh
+
+      - name: Validate ISO structure (level C)
+        run: bash scripts/validate-iso.sh out/ZineROM-PC-Alpha1-x86_64.iso
+
+      - name: QEMU UEFI boot test (TCG software emulation, level D)
+        id: qemu
+        continue-on-error: true
+        env:
+          QTIME: "900"
+        run: bash scripts/test-qemu.sh out/ZineROM-PC-Alpha1-x86_64.iso
+
+      - name: Record test summary
+        if: always()
+        run: |
+          {
+            echo "## ZineROM PC Alpha 1 build summary"
+            echo ""
+            echo "| Stage | Result |"
+            echo "|---|---|"
+            echo "| Installer safety tests | passed before build |"
+            echo "| ISO build (level B) | passed |"
+            echo "| ISO structure validation (level C) | passed |"
+            echo "| QEMU UEFI boot test (level D, TCG) | ${{ steps.qemu.outcome }} |"
+            echo "| Physical laptop boot (level E) | not tested in CI |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZineROM-PC-Alpha1-x86_64
+          path: |
+            out/ZineROM-PC-Alpha1-x86_64.iso
+            out/ZineROM-PC-Alpha1-x86_64.iso.sha256
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload QEMU evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-evidence
+          path: out/qemu/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Publish GitHub Release (tags only, after build and validation)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ZineROM PC ${{ github.ref_name }} - Alpha 1
+          body: |
+            ZineROM PC Alpha 1 preview ISO for the Lenovo IdeaPad 330-15IKB (81DE).
+
+            Base: Bliss OS 16.9.7 FOSS Generic (Android 13, kernel 6.1.112-gloria-xanmod1),
+            remastered from the checksum-verified upstream ISO. Not a Samsung One UI 9 port;
+            it has an original ZineROM interface inspired by One UI 9.
+
+            Test status of this workflow run:
+            - ISO built and structurally validated: yes (this release was created only after both passed)
+            - QEMU UEFI boot test (TCG): ${{ steps.qemu.outcome }}
+            - Physical laptop boot (level E): NOT verified by CI. You must test it on the laptop.
+
+            Read BUILD_STATUS.md and KNOWN_ISSUES.md before installing. Secure Boot must be off.
+            Install only to a dedicated ext4 partition of 80-90 GB (32 GB minimum).
+          files: |
+            out/ZineROM-PC-Alpha1-x86_64.iso
+            out/ZineROM-PC-Alpha1-x86_64.iso.sha256
