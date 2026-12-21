@@ -7,8 +7,8 @@ Last updated: 2026-12-21 (session 2)
 | Level | Meaning | Status |
 |---|---|---|
 | A | Build scripts and installer patch run without errors | PASS (local, 2026-12-21) |
-| B | ISO generated | PASS (local, 2026-12-21) |
-| C | ISO structurally validated | PASS, 39/39 checks (local) |
+| B | ISO generated | PASS (local and CI artifact) |
+| C | ISO structurally validated | PASS, 39/39 checks (local and CI) |
 | D | QEMU UEFI boot | PARTIAL - see below. UEFI firmware -> GRUB -> kernel -> initrd -> initrd console reached under TCG. Android UI not observed within the software-emulation window. |
 | E | Physical laptop boot | **NOT TESTED** |
 
@@ -24,6 +24,10 @@ not hardware validation. Level E requires a real test on the Lenovo IdeaPad
 - Upstream ISO SHA-256 was re-verified before extraction.
 - The local build used `WITH_UI=0` (upstream `system.efs` unchanged). The
   ZineROM Home APK is not built yet.
+- GitHub Actions run `50912938985` (commit `e8c80a0`) completed `success`:
+  built the ISO, passed validation (39/39) and both installer test sets, and
+  uploaded the ISO artifact (`ZineROM-PC-Alpha1-x86_64`, 2,344,223,147 bytes)
+  plus the QEMU evidence artifact.
 
 ## Installer safety tests (local)
 
@@ -69,10 +73,13 @@ Observed sequence:
 3. Linux kernel and initrd load, and the Android-x86 initrd reaches its
    console: ASCII art, `Have A Truly Blissful Experience` and the Virtual A/B
    notice are visible on screen (`docs/qemu-initrd-console.png`).
-4. In 12 minutes of TCG emulation the screen stayed at the initrd console.
-   No Android boot animation or launcher was observed. This may be TCG
+4. Two runs (12 min and 24 min) stayed at the initrd console. Frame
+   analysis of the 24-min run: only 4 distinct frames in 24 screenshots
+   (firmware, GRUB, and two console frames with a blinking cursor). No
+   Android boot animation or launcher was observed. This may be TCG
    slowness, the virtual VGA driver, or an Android init problem; it is not
-   resolved yet. A longer background run and KVM testing are next steps.
+   resolved yet. Next step: serial console (`console=ttyS0`) or `DEBUG=2`
+   to see whether Android init starts.
 
 Not verified in QEMU yet: Android userspace UI, SurfaceFlinger, input devices,
 persistent installation to a virtual disk.
@@ -83,8 +90,7 @@ persistent installation to a virtual disk.
   Wi-Fi, Bluetooth, audio, suspend/resume.
 - Installer run on the real disk (partition detection on the IdeaPad HDD,
   UEFI boot entry creation, Windows preservation).
-- GitHub Actions build on a hosted runner (first run failed on an invalid
-  apt package name and was fixed; see the Actions page for the latest run).
+- Android userspace in QEMU: cause of the console hang not found yet.
 
 ## How to reproduce
 
