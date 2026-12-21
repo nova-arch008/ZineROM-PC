@@ -1,0 +1,14 @@
+# Build outputs and large upstream artifacts (never commit proprietary or upstream binaries)
+out/
+work/
+dl/
+*.iso
+*.iso.sha256
+*.img
+*.efs
+*.sfs
+*.deb
+*.zip
+*.apk
+/logs/
+/tmp/
