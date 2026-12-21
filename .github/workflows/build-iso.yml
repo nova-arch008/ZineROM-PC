@@ -27,7 +27,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             xorriso cpio gzip curl python3 isolinux syslinux-common \
             erofs-utils e2fsprogs squashfs-tools mtools \
-            qemu-system-x86 ovmf firmware-ovmf
+            qemu-system-x86 ovmf
 
       - name: Installer safety tests (fixtures)
         run: bash scripts/test-installer.sh
