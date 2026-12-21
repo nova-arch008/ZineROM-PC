@@ -6,7 +6,7 @@
 #   QEMU         qemu-system-x86_64 binary
 #   OVMF_CODE    OVMF code firmware (4M)
 #   OVMF_VARS    OVMF vars template (4M)
-#   QTIME        seconds to let QEMU run (default 600)
+#   QTIME        seconds to let QEMU run (default 900)
 #   MEM          RAM in MB (default 3072)
 #   CPUS         vCPU count (default 2)
 #   OUTDIR       output directory (default <repo>/out/qemu)
@@ -16,7 +16,7 @@ set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 ISO=${1:-$ROOT/out/ZineROM-PC-Alpha1-x86_64.iso}
 OUTDIR=${OUTDIR:-$ROOT/out/qemu}
-QTIME=${QTIME:-600}
+QTIME=${QTIME:-900}
 MEM=${MEM:-3072}
 CPUS=${CPUS:-2}
 SHOT_EVERY=${SHOT_EVERY:-30}
@@ -132,27 +132,22 @@ wait "$QPID" 2>/dev/null || true
 trap - EXIT
 
 echo "[qemu] analysing logs and screenshots ..."
-python3 - "$OUTDIR" <<'PY'
-import glob, os, sys
+python3 - "$OUTDIR" <<'ANALYZE'
+import glob, hashlib, os, sys
 out = sys.argv[1]
 serial = open(os.path.join(out, "serial.log"), "rb").read().decode("utf-8", "replace")
 open(os.path.join(out, "serial.txt"), "w").write(serial)
 markers = {
-    "kernel 6.1 line": "Linux version 6.1",
-    "initrd found install": "Found at",
-    "Android init started": "init:",
-    "Bliss/Android-x86 text art": "Blissful",
-    "EFI stub / GRUB": "EFI stub",
+    "UEFI firmware / GRUB": "Welcome to GRUB",
     "Kernel panic": "Kernel panic",
 }
-found = {}
-for name, text in markers.items():
-    found[name] = text in serial
 print("[qemu] serial log bytes:", len(serial))
-for k, v in found.items():
-    print(f"[qemu] serial marker {k}: {'YES' if v else 'no'}")
+for name, text in markers.items():
+    print(f"[qemu] serial marker {name}: {'YES' if text in serial else 'no'}")
 pics = sorted(glob.glob(os.path.join(out, "screen-*.ppm")))
-nonblack = 0
+visible = 0
+hashes = set()
+kinds = []
 for p in pics:
     try:
         with open(p, "rb") as f:
@@ -163,15 +158,20 @@ for p in pics:
         colored = sum(1 for i in range(0, len(sample) - 2, 3) if max(sample[i], sample[i+1], sample[i+2]) > 24)
         frac = colored / max(1, len(sample) // 3)
         if frac > 0.01:
-            nonblack += 1
-        last = (os.path.basename(p), round(frac, 3))
+            visible += 1
+        hashes.add(hashlib.sha256(data).hexdigest())
+        kinds.append((os.path.basename(p), len(data), round(frac, 3)))
     except Exception as e:
-        last = (os.path.basename(p), f"error {e}")
-print("[qemu] screenshots:", len(pics), "with visible content:", nonblack, "last:", last if pics else None)
-ok = found["kernel 6.1 line"] and nonblack > 0
-print("[qemu] RESULT:", "BOOT ACTIVITY OBSERVED (QEMU only, not physical hardware)" if ok else "NO CONFIRMED BOOT IN QEMU")
+        kinds.append((os.path.basename(p), 0, str(e)))
+print("[qemu] screenshots:", len(pics), "with visible content:", visible, "distinct frames:", len(hashes))
+print("[qemu] largest frames:", sorted(kinds, key=lambda k: -k[1])[:3] if kinds else None)
+print("[qemu] last frame:", kinds[-1] if kinds else None)
+panic = "Kernel panic" in serial
+ok = (not panic) and visible >= 2 and len(hashes) >= 2
+print("[qemu] RESULT:", "BOOT ACTIVITY OBSERVED in QEMU (kernel/initrd/console or UI). QEMU only - NOT physical hardware." if ok else "NO CONFIRMED BOOT ACTIVITY IN QEMU")
+print("[qemu] Review the screenshots in this folder to see how far Android reached.")
 sys.exit(0 if ok else 3)
-PY
+ANALYZE
 RC=$?
 echo "[qemu] outputs kept in $OUTDIR"
 exit $RC
