@@ -2,9 +2,10 @@
 
 Date: 2026-12-22
 
-Purpose: pick **one** Samsung device as a research and compatibility
-reference for One UI 9 (Android 17). A donor is not a boot target and no
-Samsung firmware or APK is copied into ZineROM PC.
+Purpose: compare Samsung donor firmware for One UI 7, 8 and 9 as research
+references. A donor is not a boot target and no Samsung firmware or APK is
+copied into ZineROM PC. The version and feasibility verdict is in
+`docs/ONEUI9_PORT_FEASIBILITY.md`.
 
 ## Devices running genuine One UI 9 (Android 17)
 
@@ -21,7 +22,17 @@ Sources:
 - Samsung: <https://news.samsung.com/global/samsung-begins-one-ui-9-5-beta-program>
 - Tracker: <https://samupdater.com/one-ui-9-device-list>
 
-## Selected donor: Galaxy S26 Ultra, model SM-S948B (Europe)
+## Version and donor choice for a hypothetical non-Samsung port
+
+One UI 8 (Android 16, API 36) is the most technically viable of One UI 7, 8
+and 9, because public non-Samsung port documentation and tooling exist for it
+(oneui-renoir uses Galaxy S23 SM-S911B firmware `S911BXXS9EZCI`; UN1CA 3.x is
+based on Galaxy S22 firmware). One UI 7 has older ARM64 phone ports. One UI 9
+has the fewest non-Samsung examples. All three are still blocked on x86_64.
+If a research attempt ever starts, use One UI 8 with Galaxy S23/S22 firmware.
+The selected One UI 9 donor below is kept as the newest-version reference.
+
+## Selected One UI 9 donor: Galaxy S26 Ultra, model SM-S948B (Europe)
 
 | Item | Value | Source |
 |---|---|---|
@@ -39,7 +50,7 @@ Sources:
 - <https://www.samsung.com/de/support/mobile-devices/vergleich-galaxy-s26-ultra-vs-galaxy-s26plus-vs-galaxy-s26>
 - <https://samfrew.com/download/Galaxy__S26__Ultra__/2azb/EUX/S948BXXS7BZL3/S948BOXM7BZL3>
 - <https://samfw.com/firmware/SM-S948B/EUX/S948BXXS7BZL3>
-- <https://frankonedigital.com/build-watch>
+- <https://samfrew.com/build-watch> equivalent: <https://frankonedigital.com/build-watch>
 - <https://opensource.samsung.com/terms>
 
 ## Why SM-S948B is the most useful donor
