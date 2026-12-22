@@ -15,6 +15,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: alpha2-a17-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   alpha2-a17:
     runs-on: ubuntu-24.04
@@ -75,5 +79,5 @@ jobs:
             out/qemu-a17/result.txt
             out/qemu-a17/latest.png
             out/qemu-a17/serial.log
-          if-no-files-found: warning
+          if-no-files-found: warn
           retention-days: 14

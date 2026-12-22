@@ -1,98 +1,67 @@
-# Installation Guide and Design (Alpha 1)
+# Installation Guide - ZineROM PC
 
-Status: patched installer sources in `overlay/installer/` and
-`scripts/patch-installer.py`; safety rules tested with fixtures and static
-checks. A complete installation has not been run on real or virtual hardware
-yet.
+Last updated: 2026-12-22 (Alpha 2 / Android 17 base)
 
-## Target partition rule
+## Alpha 2 (Android 17) - install with the Installer app
 
-ZineROM PC installs only to a **dedicated Linux partition** (ext2/ext3/ext4 or
-empty), recommended **80-90 GB**, minimum 32 GB. Windows partitions, EFI System
-Partitions and other filesystems are refused.
+Alpha 2 is built on LineageOS 24.0 for x86_64 PCs (Android 17). The installer
+is the upstream `PcInstaller` app inside the live desktop plus the
+`pc-installd` root service. It installs into a folder `lineage/` on a
+partition that already exists (or on free space after you confirm).
 
-## Boot menu (GRUB2 UEFI and isolinux BIOS)
+### Prepare the laptop (Lenovo IdeaPad 330-15IKB, 81DE)
 
-1. **ZineROM PC Alpha 1 Live** (default): runs Android from the ISO with a
-   RAM-backed data area.
-2. **Live (PC Mode)**: adds `PC_MODE=1`.
-3. **Live (No Setup Wizard)**: adds `SETUPWIZARD=0`.
-4. **Installer (dedicated ext4 partition)**: `INSTALL=1`.
-5. **Diagnostics and troubleshooting**: Debug (`DEBUG=2`), `nomodeset`,
-   `GRALLOC=gbm`, `drm_minigbm + minigbm`, `drmfb-composer`,
-   `hwcomposer.intel`; on GRUB also Reboot, Poweroff, UEFI firmware settings.
-6. Existing UEFI OS / Windows chainload entries (GRUB `add_os_if_exists`,
-   installer `add_winboot_entry`).
+1. Back up important data; create a Windows recovery drive first.
+2. In Windows Disk Management, shrink Windows to leave **80-90 GB
+   unallocated** (minimum 32 GB). Do not delete the EFI System Partition.
+3. In the Lenovo UEFI setup (F2): turn **Secure Boot off** (or plan to
+   enroll the upstream key in MokManager, see `SECURE_BOOT.txt`), keep UEFI
+   mode. Save and exit.
+4. Write `ZineROM-PC-Alpha2-A17-x86_64.iso` to an 8 GB or larger USB stick as
+   a disk image (Rufus DD mode, balenaEtcher, `dd`). Ventoy also works.
+   Verify SHA-256 first (`.sha256` file next to the ISO).
 
-The upstream **Auto Install** and **Auto Update** entries are removed from both
-ISO menus and from the installed GRUB template. The installer refuses
-`AUTO_INSTALL`.
+### Install
 
-## Installer flow
+1. Boot the stick. GRUB shows the ZineROM menu (8 s timeout). Choose
+   **ZineROM PC Alpha 2 Live (Android 17)**.
+2. In the live desktop, open the **Installer** app.
+3. Choose the dedicated partition or the **Free space** tile:
+   - the installer asks "Create a partition for LineageOS?" and names the
+     size and disk; it then creates an ext4 partition labeled `lineage`.
+   - It refuses BitLocker, LUKS, LVM, RAID, swap, ISO 9660, unknown
+     partitions and the live stick itself.
+   - It never repartitions a disk that has data; an empty disk is offered
+     only after a named confirmation.
+4. Confirm the install. The app shows progress (prepare, kernel, system,
+   data, boot, finish). The system image is about 2.8 GB; leave at least
+   about 10 GB free.
+5. On UEFI the installer writes shim, MokManager and GRUB into
+   `EFI/LineageOS` on the existing ESP, adds a UEFI boot entry (title
+   `LineageOS`), and writes GRUB for BIOS too. It keeps Windows partitions
+   and Windows boot entries. `EFI/BOOT` is touched only when it is empty or
+   already ours.
+6. Reboot and pick the new UEFI entry. The installed system boots from
+   `<partition>/lineage/`.
 
-1. **UEFI only:** choose the existing ESP. The patched `make_esp` shows its
-   details, never formats it, and continues with a warning that only
-   `/EFI/ZineROM-PC` and a UEFI boot entry are added.
-2. **Choose Partition:** list shows partition, filesystem, label, size and
-   disk model. After a choice, `zinerom_guard_device` checks the partition:
-   - refuses NTFS, vfat/FAT, exFAT, BitLocker, LUKS, LVM, swap, iso9660 and
-     other non-ext filesystems;
-   - refuses EFI System Partitions (GPT `C12A7328-...`, MBR `ef`/`EF00`) and
-     Microsoft basic data / reserved / recovery types (MBR `07`, `0b`, `0c`,
-     `27`; GPT `EBD0A0A2-...`, `DE94BBA4-...`, `E3C9E316-...`);
-   - refuses partitions smaller than 32 GB;
-   - warns above 128 GB.
-   A refused partition is never changed; the menu is shown again.
-3. **Typed confirmation:** shows partition, disk, label, type, size and
-   requires the exact text `INSTALL` (capital letters). Anything else cancels
-   with no change.
-4. **Choose filesystem:** only "Do not re-format" and "ext4" are offered. An
-   empty partition is formatted ext4. Formatting asks a second time with a
-   default-No question.
-5. **Install:** copies `kernel`, `initrd.img` and `system.img` (from
-   `system.efs`) into `<partition>/android-alpha1/`, creates `data/` or
-   `data.img`, installs GRUB2 EFI into `/EFI/ZineROM-PC` on the ESP and adds a
-   UEFI boot entry named `ZineROM-PC` with `efibootmgr`. The installed GRUB
-   menu keeps Windows chainload entries and has no Auto Install entries.
+### What the installer does NOT do
 
-The userdata partition helper (`make_userdata_part`) uses the same guard and
-the same two filesystem choices.
+- It does not delete, shrink or move Windows or recovery partitions.
+- It does not format the EFI System Partition.
+- It does not erase the whole disk without a separate, named confirmation
+  for an empty disk.
+- It installs its own GRUB menu titled `LineageOS` (upstream). ZineROM boot
+  branding is in the live ISO menu.
 
-Manual partition creation ("Create/Modify partitions") stays available for
-advanced users; it starts `cfdisk`/`cgdisk`. ZineROM does not partition disks
-automatically.
+Status: the installer is tested by the upstream project (unit tests, QEMU
+GRUB tests, user reports on real laptops). ZineROM has **not** run it on a
+real or virtual disk yet (levels F and G are untested).
 
-## Prepare the laptop (Lenovo IdeaPad 330-15IKB, 81DE)
+---
 
-1. Back up important data. Create a full Windows recovery drive/image first.
-2. In Windows Disk Management, shrink the Windows partition to free 80-90 GB
-   (not less than 32 GB). Leave the space unallocated; ZineROM does not create
-   partitions for you (use a Linux live USB with GParted if you need an ext4
-   partition created first).
-3. In the Lenovo UEFI setup (F2):
-   - disable **Secure Boot** (not supported by the upstream bootloader chain);
-   - keep UEFI boot mode;
-   - boot the USB drive (created from the ISO with Rufus/Etcher/dd in DD mode).
-4. Boot the USB drive, select **ZineROM PC Alpha 1 Live** to check graphics,
-   keyboard, touchpad and Wi-Fi before installing.
-5. Reboot, select **Installer**, pick the dedicated partition, type `INSTALL`,
-   choose ext4 (or "Do not re-format" if it is already ext4), and complete the
-   install.
-6. On the next boot, choose the `ZineROM-PC` UEFI entry. Windows remains in
-   its own partition and UEFI entry.
+## Alpha 1 (Android 13, Bliss OS) - archived
 
-## Warnings
-
-- The installer erases the selected partition only. Confirm the partition
-  size and label in the typed-confirmation screen.
-- This is Alpha 1 software. Physical laptop behavior is untested; see
-  `HARDWARE_COMPATIBILITY.md` and `KNOWN_ISSUES.md`.
-
-## Tests
-
-`scripts/test-installer.sh` runs fixture tests (40 checks; 53 with
-`PATCHED_INSTALL_DIR` against the patched installer extracted from the ISO):
-NTFS/FAT/exFAT/BitLocker/LUKS/swap/ESP refused, 20 GB and 31 GB refused,
-32/80/85 GB ext4 accepted, 200 GB warning, typed `INSTALL` only, format menus
-free of NTFS/FAT/exFAT/f2fs, ESP never formatted, userdata guard, installed
-GRUB template cleaned, `EFI_LABEL=ZineROM-PC`.
+The Alpha 1 installer is the patched upstream `1-install` shell script in the
+Alpha 1 ISO; its docs and safety rules are kept in git history and in
+`overlay/installer/zinerom-lib.sh`, `scripts/patch-installer.py` and
+`scripts/test-installer.sh`. Alpha 1 is no longer the primary target.
