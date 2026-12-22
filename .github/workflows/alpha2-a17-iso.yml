@@ -1,0 +1,79 @@
+name: Alpha 2 - Android 17 ISO
+
+on:
+  push:
+    branches: [development/alpha-1]
+    paths:
+      - 'overlay/a17/**'
+      - 'config/base-a17.env'
+      - 'scripts/build-iso-a17.sh'
+      - 'scripts/validate-iso-a17.sh'
+      - 'scripts/test-qemu-a17.sh'
+      - '.github/workflows/alpha2-a17-iso.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  alpha2-a17:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools (xorriso, qemu, ovmf)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86 qemu-utils ovmf curl python3
+          xorriso -version | head -1
+          qemu-system-x86_64 --version | head -1
+
+      - name: Download and verify Android 17 base ISO
+        run: |
+          set -euo pipefail
+          source config/base-a17.env
+          mkdir -p /tmp/work/dl
+          curl -fL --retry 3 -o "/tmp/work/dl/$BASE_ISO_NAME" "$BASE_ISO_URL"
+          echo "$BASE_ISO_SHA256  /tmp/work/dl/$BASE_ISO_NAME" | sha256sum -c -
+          stat -c '%s bytes' /tmp/work/dl/$BASE_ISO_NAME
+
+      - name: Build ZineROM PC Alpha 2 ISO (remaster)
+        env:
+          CACHE: /tmp/work/dl
+        run: bash scripts/build-iso-a17.sh
+
+      - name: Validate ISO structure (level C)
+        run: bash scripts/validate-iso-a17.sh out/ZineROM-PC-Alpha2-A17-x86_64.iso
+
+      - name: QEMU UEFI boot test (TCG, level D, advisory)
+        env:
+          QTIME: '600'
+          SHOT_EVERY: '60'
+          OUTDIR: out/qemu-a17
+        run: |
+          set -euo pipefail
+          sudo chmod 644 /usr/share/OVMF/OVMF_VARS_4M.fd || true
+          bash scripts/test-qemu-a17.sh out/ZineROM-PC-Alpha2-A17-x86_64.iso || true
+          cat out/qemu-a17/result.txt || true
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZineROM-PC-Alpha2-A17-x86_64
+          path: |
+            out/ZineROM-PC-Alpha2-A17-x86_64.iso
+            out/ZineROM-PC-Alpha2-A17-x86_64.iso.sha256
+          retention-days: 14
+
+      - name: Upload QEMU evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zinerom-a17-qemu-evidence
+          path: |
+            out/qemu-a17/result.txt
+            out/qemu-a17/latest.png
+            out/qemu-a17/serial.log
+          if-no-files-found: warning
+          retention-days: 14
