@@ -3,6 +3,17 @@ name: Build ZineROM PC Alpha 1 ISO
 on:
   push:
     branches: [ development/alpha-1 ]
+    paths:
+      - 'config/base.env'
+      - 'overlay/efi/**'
+      - 'overlay/isolinux/**'
+      - 'overlay/installer/**'
+      - 'scripts/build-iso.sh'
+      - 'scripts/validate-iso.sh'
+      - 'scripts/test-installer.sh'
+      - 'scripts/test-qemu.sh'
+      - 'scripts/patch-installer.py'
+      - '.github/workflows/build-iso.yml'
     tags: [ 'v*' ]
   workflow_dispatch:
 
