@@ -13,8 +13,11 @@ ZineROM PC as a working system. The move to Android 17 removes the
 **Android version gap** (both are API 37), but the decisive blockers
 remain: Samsung framework and services, signature permissions and shared
 UIDs, Samsung hardware/TrustZone dependencies, ARM64 native code, and
-redistribution rights. ZineROM PC therefore keeps an original interface
-and does not call it One UI 9.
+redistribution rights. The broader One UI 7/8/9 feasibility report is
+`docs/ONEUI9_PORT_FEASIBILITY.md`; One UI 8 is the most viable hypothetical
+candidate, and all versions are still blocked on x86_64. ZineROM PC does not
+call any build One UI 9, and an original interface is not a substitute for
+the owner's genuine One UI objective.
 
 ## Component by component
 
@@ -73,9 +76,9 @@ names, logos, icons or fonts.
 
 ## ZineROM PC direction
 
-Original ZineROM interface inspired by One UI 9's design language, built
-from ZineROM source: calm cards, large clock/briefing header with real
-device data, configurable quick panel, PC dock and window snapping, search
-bar, squircle icons. Status: **not built yet** for Android 17. The Alpha 2
-ISO runs the LineageOS PC desktop. Building the launcher APK against
-Android 17 is the next UI step.
+An earlier idea for an original ZineROM interface inspired by One UI 9
+(calm cards, clock/briefing header, quick panel, PC dock and snapping) was
+**not built** and was **not chosen** as a substitute for genuine One UI. The
+owner rejected theming LineageOS. The Alpha 2 ISO runs the LineageOS PC
+desktop and is not One UI. The project needs an owner decision if it stays on
+genuine One UI only.

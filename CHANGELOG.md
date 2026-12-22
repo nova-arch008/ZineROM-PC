@@ -3,42 +3,24 @@
 All notable changes to ZineROM PC are recorded here.
 Format follows Keep a Changelog. Dates are UTC.
 
-## [Unreleased] - Alpha 2 (Android 17 migration, 2026-12-22)
+## [Unreleased] - Alpha 2
 
-### Added
-- `config/base-a17.env`: pinned Android 17 x86_64 base (LineageOS 24.0 for
-  PCs / CapivaOS), ISO URL, size, SHA-256 and verified build fingerprint.
-- `overlay/a17/grub.cfg`: ZineROM PC Alpha 2 GRUB menu (Live, Installer
-  hint, persistent live, safe graphics, Diagnostics submenu, Windows
-  chainload, Secure Boot help). Kernel command lines unchanged upstream.
-- `overlay/a17/SECURE_BOOT.txt`, `overlay/a17/ZINEROM_README.TXT`.
-- `scripts/build-iso-a17.sh`: verify base ISO, remaster with xorriso
-  (`-boot_image any replay`), generate loopback.cfg, SHA-256.
-- `scripts/validate-iso-a17.sh`: 43 structural and content checks.
-- `scripts/test-qemu-a17.sh`: QEMU UEFI (OVMF) and direct-kernel serial
-  test with frame analysis.
-- `.github/workflows/alpha2-a17-iso.yml`: download + verify base, remaster,
-  validate, advisory QEMU test, ISO and QEMU artifacts.
-- `docs/ANDROID_17_BASE_RESEARCH.md`, `docs/SAMSUNG_DONOR_RESEARCH.md`,
-  `docs/ONE_UI_9_A17_COMPATIBILITY.md`, `docs/ALPHA2_MIGRATION_PLAN.md`.
+### One UI 7/8/9 native port feasibility (2026-12-22)
 
-### Verified
-- Base ISO (`lineageos-pc-latest.iso`, 2,871,074,816 bytes) SHA-256
-  `2209ed2820ae0262796259a2e3fcce809b87f3b7c34e57f11a9d7237251992c7`.
-- `system.img` build.prop: `ro.build.version.release=17`, `sdk=37`,
-  fingerprint `LineageOS/lineage_pc_x86_64/pc_x86_64:17/CP2A.260605.016/202612211630:userdebug/test-keys`.
-- Alpha 2 ISO built locally: 2,871,197,696 bytes, SHA-256
-  `9fb72b950c68c112d0ecc8005b05d76e2510d8a71e883ed793c6a32abc184c9a`.
-- ISO validation: 43/43 passed.
-- QEMU TCG (no KVM): kernel 7.2.15-lineage-pc boots, pc-init finds the live
-  folder on the ISO, Android init starts; UEFI OVMF -> GRUB ZineROM menu ->
-  Live entry boot observed. Full desktop UI not confirmed. See
-  `docs/TESTING.md`.
+#### Changed
+- `docs/ONEUI9_PORT_FEASIBILITY.md`: expanded to compare One UI 7, 8 and 9
+  for native bare-metal x86_64. Verdict: none can be built; One UI 8 is the
+  most viable hypothetical candidate but still blocked by ARM64-only binaries,
+  closed Samsung framework, Samsung HALs/kernel/TrustZone and licensing.
+- `docs/SAMSUNG_DONOR_RESEARCH.md`: added version/donor choice (One UI 8,
+  Galaxy S23/S22 firmware) beside the One UI 9 donor reference.
+- `README.md`, `BUILD_STATUS.md`, `KNOWN_ISSUES.md`,
+  `docs/ONE_UI_9_A17_COMPATIBILITY.md`: aligned with the genuine One UI
+  objective; no emulator is a final solution and no theme is labelled One UI.
 
-### Not done
-- ZineROM Home APK for Android 17 (system shows the LineageOS PC desktop).
-- Physical laptop test (level E), installation test (F/G), hardware
-  driver verification (H).
+#### Not changed
+- No build script, base image, overlay or installer change. Alpha 1 and
+  Alpha 2 work is preserved. No Samsung binary is included.
 
 ## [Unreleased] - Alpha 1
 
@@ -82,7 +64,6 @@ Format follows Keep a Changelog. Dates are UTC.
 - QEMU UEFI boot (TCG): OVMF -> GRUB -> kernel -> initrd console observed.
   Android UI not observed within the 12-minute run. Physical laptop: not
   tested.
-- CI run `50912938985` success: build, tests, validation, ISO artifact.
 
 #### Fixed
 - CI: removed `firmware-ovmf`, which is not an Ubuntu 24.04 package.
