@@ -14,8 +14,9 @@ Last updated: 2026-12-23 (Ultra Stable Edition / Android 17 branch)
 | Base snapshot | 2,872,739,840 bytes; SHA-256 `d71adf7cd67b90939984bf305477c568cea490c138b4c493253e4c611f3df9fd`; kernel `7.2.15-lineage-pc`; Android 17; SDK 37; security patch 2026-12-01; fingerprint `LineageOS/lineage_pc_x86_64/pc_x86_64:17/CP2A.260605.016/202612230927:userdebug/test-keys`. Pinned in `config/base-stable.env`. |
 | **Ultra Stable ISO** | **BUILT locally**: `out/ZineROM-PC-UltraStable-x86_64.iso`, 2,872,836,096 bytes, SHA-256 `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948` (+ `.sha256`). Only boot menu, readme and Secure Boot note changed. |
 | Validation | **61/61 passed locally** (levels A-C), including `fsck.erofs` integrity, pinned kernel/initrd/system sizes, build.prop identity, recovery and diagnostics entries. |
-| Static audit | **PASS (static)** — installer safety strings, zram/BFQ tuning, target modules and firmware. Static only, not hardware tests. |
-| CI | Workflow `.github/workflows/stable-edition-iso.yml` added. Result **to be recorded after first push**. |
+| Static audit | **48/48 PASS (static)** — installer safety strings, 90 GB docs, zram/BFQ tuning, target modules and firmware. Static only, not hardware tests. |
+| CI | **PASSING**: run `51431175572` (commit `cb9480f`, job `stable-edition`) completed `success`: base verification, build, 61-check validation, static audit, 15-minute advisory QEMU UEFI test, artifact upload. Release job skipped (no `stable-v*` tag; expected). |
+| QEMU UEFI (advisory) | **PARTIAL**: OVMF -> ZineROM Ultra Stable GRUB menu -> kernel/initrd -> pc-init -> Android init -> Android boot animation (15 screenshots, 12 distinct frames, 900 s, TCG, no KVM). Desktop not observed; no kernel panic. Evidence: CI artifact, `docs/qemu-stable-result.txt`. |
 | Physical laptop test | **NOT DONE** (levels D-J not fully reached) |
 | Installer disk test | **NOT DONE** on real or virtual disk (levels H-I) |
 | Samsung One UI | **Cancelled objective. Not supported.** Genuine One UI 7/8/9 is not technically possible on this x86_64 laptop with public firmware and tools. |
@@ -27,9 +28,9 @@ Last updated: 2026-12-23 (Ultra Stable Edition / Android 17 branch)
 | A | Build successful | **PASS** (local; base verified + remaster built) |
 | B | ISO generated | **PASS** (local `out/ZineROM-PC-UltraStable-x86_64.iso`) |
 | C | ISO validated | **PASS** (61/61 local; static audit PASS; fsck.erofs PASS) |
-| D | UEFI boot verified | **PENDING / QEMU ONLY** — CI QEMU diagnostic not recorded yet; laptop untested |
-| E | Android userspace verified | **NOT VERIFIED** |
-| F | Desktop verified | **NOT VERIFIED** |
+| D | UEFI boot verified | **PASS (QEMU diagnostic only)** — OVMF UEFI -> ZineROM menu -> kernel -> Android init -> boot animation in run `51431175572`; laptop UEFI untested |
+| E | Android userspace verified | **PARTIAL (QEMU diagnostic only)** — Android boot animation reached; desktop not observed in 900 s TCG; laptop untested |
+| F | Desktop verified | **NOT VERIFIED** — boot animation seen, desktop not reached in 900 s TCG run |
 | G | Hardware drivers verified | **NOT TESTED** — needs physical laptop |
 | H | Installation verified | **NOT TESTED** — needs real or virtual disk |
 | I | Installed system boot verified | **NOT TESTED** |
@@ -67,8 +68,8 @@ QEMU is diagnostic only and cannot replace physical laptop evidence.
 2. Installer test on dedicated 90 GB partition with Windows/ESP preserved and
    installed reboot (levels H-I): needs real or virtual disk.
 3. Stability testing (level J): needs real laptop run with actual measurements.
-4. QEMU without KVM: TCG is slow; full desktop may not appear in the advisory
-   15-minute run.
+4. QEMU without KVM: TCG is slow; the 15-minute CI run reached the Android
+   boot animation (12 distinct frames) but not the desktop.
 5. Installed-system branding: upstream `pc-installd` writes `LineageOS`.
 6. 90 GB minimum is a project rule, not an upstream installer limit.
 7. Secure Boot: kernel/GRUB use the upstream builder key. Enroll it in
