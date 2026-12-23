@@ -10,17 +10,17 @@ Last updated: 2026-12-23 (Experimental / Android 17 branch)
 | B | Build completed | **PASS** - xorriso remaster completed locally |
 | C | ISO generated | **PASS** - `out/ZineROM-PC-Experimental-x86_64.iso` + `.sha256` |
 | D | ISO structure validated | **PASS** - 55/55 checks |
-| E | UEFI boot verified | **NOT TESTED** for Experimental ISO |
-| F | Android userspace started | **NOT TESTED** for Experimental ISO |
-| G | Desktop successfully displayed | **NOT TESTED** |
+| E | UEFI boot verified | **PARTIAL** - QEMU OVMF UEFI boot verified for this ISO (GRUB -> kernel -> Android init); laptop UEFI not tested |
+| F | Android userspace started | **PARTIAL** - QEMU TCG reached Android init and zygote preload; desktop not reached |
+| G | Desktop successfully displayed | **NOT TESTED** - not reached in 600 s TCG QEMU run |
 | H | Physical laptop boot verified | **NOT TESTED** - needs the IdeaPad |
 | I | Hardware acceleration verified | **NOT TESTED** - needs the IdeaPad |
 | J | Installation verified | **NOT TESTED** - needs real/virtual disk |
 | K | Installed system reboot verified | **NOT TESTED** - needs install test |
 
 QEMU is diagnostic only. QEMU results are never physical laptop evidence.
-The CI workflow runs a 10-minute advisory QEMU UEFI test; see the Actions
-run for its output and evidence artifact.
+The CI workflow runs a 10-minute advisory QEMU UEFI test; see the CI section
+below and `docs/qemu-experimental-result.txt`.
 
 ## Experimental - Android 17 base verification (level A), 2026-12-23
 
@@ -86,11 +86,28 @@ run for its output and evidence artifact.
 
 ## CI
 
-Workflow `.github/workflows/experimental-a17-iso.yml` runs on
-`development/experimental`: download pinned ISO + SHA-256 check, build,
-55-check validation, 10-minute advisory QEMU UEFI test, upload ISO and
-QEMU evidence artifacts. Run result will be recorded here and in
-`BUILD_STATUS.md` after the run.
+Workflow `.github/workflows/experimental-a17-iso.yml` ran on
+`development/experimental`: **run `51342185211`** (commit `e728d67`, job
+`experimental-a17`) completed **success**:
+
+- Download + SHA-256 check of pinned base: success.
+- Build remaster: success.
+- Structure validation: success (52/52 without `SYS_ROOT`; build.prop checks
+  are skipped in CI, so local run with `SYS_ROOT` was 55/55).
+- Advisory QEMU UEFI test (600 s, TCG, no KVM): success / BOOT-SIGNAL.
+  10 screenshots, 5 distinct frames, serial log contains `ZineROM` 9 times
+  and `Booting` 2 times. The serial shows the Experimental GRUB menu and
+  `Booting 'ZineROM PC Experimental Live (Android 17)'`.
+- `latest.png` (1280x800) shows the Android userspace boot log screen
+  `LineageOS for PCs :: booting` at `586.43s` with zygote `preloading` log
+  lines. TCG also logs missing activity service registration, audio HAL
+  errors and OverlayConfig lines. No kernel panic; desktop not reached.
+- Artifacts uploaded: `ZineROM-PC-Experimental-x86_64` (2,542,037,193 bytes)
+  and `zinerom-experimental-qemu-evidence` (223,520 bytes).
+
+This confirms the UEFI boot path only in QEMU. It does not verify laptop
+boot, GPU acceleration, Wi-Fi, audio, touchpad, suspend or installation.
+Details: `docs/qemu-experimental-result.txt`.
 
 ## Alpha 2 - archived test record (Android 17, old snapshot)
 
