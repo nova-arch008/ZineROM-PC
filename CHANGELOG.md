@@ -18,7 +18,7 @@ Format follows Keep a Changelog. Dates are UTC.
 - `scripts/build-iso-experimental.sh`, `scripts/validate-iso-experimental.sh`
   (55 checks).
 - `.github/workflows/experimental-a17-iso.yml`.
-- `NEXT_TASK.md`, `docs/ARCHITECTURE.md`.
+- `NEXT_TASK.md`, `docs/ARCHITECTURE.md`, `docs/qemu-experimental-result.txt`.
 
 #### Changed
 - Moved primary development to branch `development/experimental`; Alpha 1 and
@@ -33,9 +33,17 @@ Format follows Keep a Changelog. Dates are UTC.
 #### Verified
 - Built `out/ZineROM-PC-Experimental-x86_64.iso`: 2,872,770,560 bytes,
   SHA-256 `56f8ff8243ff95c311847271edbc1bbf677eeffe2c5884b3afc3be4c8338d5b4`.
-- Structure validation: 55/55 passed (levels A-D).
+- Structure validation: 55/55 passed locally (levels A-D); CI passed 52/52
+  structure checks (build.prop checks need `SYS_ROOT`).
 - New upstream snapshot build.prop checked: Android 17, SDK 37, fingerprint
   `.../202612221705:userdebug/test-keys`.
+- CI run `51342185211` success (commit `e728d67`), ISO artifact
+  `ZineROM-PC-Experimental-x86_64` (2,542,037,193 bytes) and QEMU evidence
+  artifact uploaded.
+- Advisory QEMU UEFI run: ZineROM Experimental menu -> kernel/initrd ->
+  pc-init -> Android init -> zygote preload at 586.43 s under TCG; desktop
+  not reached in 600 s; no kernel panic. Details in
+  `docs/qemu-experimental-result.txt`.
 - Upstream installer behavior inspected statically; not run on disk yet.
 
 #### Not changed
