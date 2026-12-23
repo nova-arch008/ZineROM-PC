@@ -65,8 +65,10 @@ Presence of a module or firmware is **not** proof that the device works.
 
 **Verified on laptop:** none.
 
-**Partially tested (QEMU only, not laptop):** UEFI boot path and Android
-userspace startup — see [TESTING.md](TESTING.md) once CI result is recorded.
+**Partially tested (QEMU only, not laptop):** UEFI boot path (OVMF -> ZineROM
+menu -> kernel -> Android init) and Android boot animation in CI run
+`51431175572`. Desktop not seen; no laptop hardware tested. See
+[TESTING.md](TESTING.md).
 
 **Untested on laptop:** every component in the table above, including
 display, GPU acceleration, hybrid GPU behavior, audio, Wi-Fi, Bluetooth,
