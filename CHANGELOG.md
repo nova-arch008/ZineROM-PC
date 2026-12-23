@@ -3,6 +3,45 @@
 All notable changes to ZineROM PC are recorded here.
 Format follows Keep a Changelog. Dates are UTC.
 
+## [Unreleased] - Experimental (Android 17)
+
+### Experimental ISO, recovery/diagnostics menu, new pinned base (2026-12-23)
+
+#### Added
+- `config/base-experimental.env`: pinned new upstream snapshot (2026-12-22,
+  2,872,686,592 bytes, SHA-256 `cf382f16...984c`).
+- `overlay/experimental/grub.cfg`: Experimental menu with Live, Installer,
+  persistent live, safe graphics, Intel-only fallback (`amdgpu.modeset=0`),
+  diagnostics/hardware probes, recovery/rescue (installed system chainload,
+  shim, Windows Boot Manager, firmware settings), help submenu.
+- `overlay/experimental/ZINEROM_README.TXT`, `SECURE_BOOT.txt`.
+- `scripts/build-iso-experimental.sh`, `scripts/validate-iso-experimental.sh`
+  (55 checks).
+- `.github/workflows/experimental-a17-iso.yml`.
+- `NEXT_TASK.md`, `docs/ARCHITECTURE.md`.
+
+#### Changed
+- Moved primary development to branch `development/experimental`; Alpha 1 and
+  Alpha 2 stay preserved on `development/alpha-1`.
+- Updated `README.md`, `BUILD_STATUS.md`, `KNOWN_ISSUES.md`,
+  `HARDWARE_COMPATIBILITY.md`, `docs/BASE_SELECTION.md`,
+  `docs/INSTALLATION.md`, `docs/TESTING.md` to the A-K verification model
+  and the Experimental ISO.
+- `HARDWARE_COMPATIBILITY.md`: added static module/firmware evidence for the
+  IdeaPad hardware; still no physical test claims.
+
+#### Verified
+- Built `out/ZineROM-PC-Experimental-x86_64.iso`: 2,872,770,560 bytes,
+  SHA-256 `56f8ff8243ff95c311847271edbc1bbf677eeffe2c5884b3afc3be4c8338d5b4`.
+- Structure validation: 55/55 passed (levels A-D).
+- New upstream snapshot build.prop checked: Android 17, SDK 37, fingerprint
+  `.../202612221705:userdebug/test-keys`.
+- Upstream installer behavior inspected statically; not run on disk yet.
+
+#### Not changed
+- Kernel, initrd, `system.img`, shim, GRUB, `efi.img` and boot records stay
+  byte-identical to the pinned upstream ISO. No Samsung binary included.
+
 ## [Unreleased] - Alpha 2
 
 ### One UI 7/8/9 native port feasibility (2026-12-22)
