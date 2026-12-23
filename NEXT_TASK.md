@@ -15,18 +15,26 @@ Last updated: 2026-12-23 (Ultra Stable Edition, branch `development/stable-editi
   - Android 17 / API 37, security patch 2026-12-01
   - Pin: `config/base-stable.env`
 - Built artifact: `out/ZineROM-PC-UltraStable-x86_64.iso`
-  - Size 2,872,836,096 bytes
-  - SHA-256 `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948`
+  - Local size 2,872,836,096 bytes
+  - Local SHA-256 `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948`
 - Boot menu: `overlay/stable/grub.cfg` — default Live with exact upstream
   command line; Installer hint; persistent live; Intel UHD 620 only
   (`amdgpu.modeset=0`); safe graphics (`nomodeset`); Diagnostics; Recovery
   (installed system, shim, Windows, firmware settings, reboot, power off);
   Help.
-- Validation: `scripts/validate-iso-stable.sh` **61/61 passed locally**.
-- Static audit: `scripts/test-stable-static.sh` passed locally (static
-  evidence only).
-- CI: `.github/workflows/stable-edition-iso.yml` added. **First run result not
-  recorded yet.**
+- Validation: `scripts/validate-iso-stable.sh` **61/61 passed** locally and
+  in CI.
+- Static audit: `scripts/test-stable-static.sh` **48/48 passed** locally and
+  in CI (static evidence only).
+- CI: run **`51431175572` success** (commit `cb9480f`, job `stable-edition`):
+  base verify, build, validation, static audit, 15-minute advisory QEMU UEFI
+  test, ISO artifact `ZineROM-PC-UltraStable-x86_64` (2,542,047,367 bytes),
+  evidence artifact `zinerom-ultrastable-evidence` (11,245 bytes). Release job
+  skipped (no `stable-v*` tag; expected).
+- QEMU UEFI diagnostic: ZineROM menu -> kernel/initrd -> pc-init -> Android
+  init -> **Android boot animation** (15 screenshots, 12 distinct frames,
+  900 s, TCG, no KVM, no kernel panic). Desktop not observed in 900 s.
+  Evidence: `docs/qemu-stable-result.txt`.
 - No physical laptop test yet. No hardware driver claimed as verified.
 
 ## Completed in this cycle
@@ -44,16 +52,15 @@ Last updated: 2026-12-23 (Ultra Stable Edition, branch `development/stable-editi
 6. Added `build-iso-stable.sh`, `validate-iso-stable.sh` (61 checks incl.
    `fsck.erofs`), `test-stable-static.sh`, and CI workflow with guarded
    release job.
-7. Built ISO locally and passed validation 61/61.
+7. Built ISO locally and passed validation 61/61 and static audit 48/48.
 8. Updated README, BUILD_STATUS, HARDWARE_COMPATIBILITY, KNOWN_ISSUES,
    INSTALLATION, TESTING, CHANGELOG, architecture docs.
+9. Pushed branch, ran CI `51431175572` successful, inspected QEMU evidence
+   and artifacts, recorded results in docs.
 
 ## Remaining tasks (priority order)
 
-1. **Push branch and run CI.** Push `development/stable-edition`; wait for
-   workflow run; download and inspect QEMU evidence; record run ID, result and
-   artifact names in `BUILD_STATUS.md`, `TESTING.md`, `NEXT_TASK.md`.
-2. **Physical laptop test (levels D–G):** boot Ultra Stable live ISO on the
+1. **Physical laptop test (levels D–G):** boot Ultra Stable live ISO on the
    Lenovo IdeaPad 330-15IKB (81DE), UEFI, Secure Boot off first. Record:
    - desktop, keyboard, touchpad
    - Intel UHD 620 display, brightness, video
@@ -61,21 +68,24 @@ Last updated: 2026-12-23 (Ultra Stable Edition, branch `development/stable-editi
    - audio, Wi-Fi card model, Bluetooth, Ethernet
    - ACPI, thermal, suspend/resume
    Update `HARDWARE_COMPATIBILITY.md` and `TESTING.md` with real results.
-3. **Installer disk test (levels H–I):** use a real disk or virtual disk.
+   Confirm whether the desktop starts on real hardware; the QEMU TCG run did
+   not reach it within 900 s.
+2. **Installer disk test (levels H–I):** use a real disk or virtual disk.
    Create a dedicated 90 GB partition. Run PcInstaller. Verify Windows, ESP
    and recovery partitions are untouched. Reboot installed system. Verify
    rollback/previous-system entry. Do not format unrelated partitions.
-4. **Stability test (level J):** on the laptop, run sustained checks: app
+3. **Stability test (level J):** on the laptop, run sustained checks: app
    launches, UI smoothness, memory use (`free`, `/proc/swaps`), zram active,
    BFQ scheduler, temperature, suspend/resume cycle, reboot, shutdown, audio
    and network after resume. Record measured results. Do not claim "zero lag"
    or "100% stable".
-5. **QEMU/KVM validation:** if a KVM host is available, run full desktop test
-   and capture screenshots. TCG in this environment is slow.
-6. **Hardware fixes:** add a boot option or documented workaround only if a
+4. **QEMU/KVM validation:** if a KVM host is available, run full desktop test
+   and capture screenshots. TCG in this environment is too slow to reach the
+   desktop in 15 minutes.
+5. **Hardware fixes:** add a boot option or documented workaround only if a
    real laptop test shows a concrete failure (Radeon 530, Wi-Fi variant,
    touchpad, suspend, audio).
-7. **Release guard:** do not create a `stable-v*` tag or call the edition
+6. **Release guard:** do not create a `stable-v*` tag or call the edition
    stable until levels H–J have real evidence. The workflow release job only
    runs after CI passes.
 
