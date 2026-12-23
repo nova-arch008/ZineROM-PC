@@ -17,9 +17,10 @@ Last updated: 2026-12-23 (branch `development/stable-edition`)
    Android 16 x86_64 PC ISO with the needed driver and installer stack was
    found. Android 17 CapivaOS was selected as the only complete maintained
    base. See `docs/STABLE_BASE_SELECTION.md`.
-5. **QEMU has no KVM in this environment.** TCG is slow. The 15-minute QEMU
-   UEFI run is diagnostic only and may not reach the desktop. QEMU cannot
-   verify laptop hardware.
+5. **QEMU has no KVM in this environment.** TCG is slow. The 15-minute CI
+   QEMU UEFI run reached Android init and the boot animation (12 distinct
+   frames), but not the desktop. QEMU is diagnostic only and cannot verify
+   laptop hardware.
 6. **Upstream URL moves.** `lineageos-pc-latest.iso` changed several times on
    2026-12-23. The Stable pin is the 2026-12-23 09:27 build. If the URL moves
    again, exact rebuilds need an archived copy of that ISO.

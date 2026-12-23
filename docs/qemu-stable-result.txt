@@ -1,0 +1,34 @@
+ZineROM PC Ultra Stable Edition - CI QEMU UEFI run (advisory, TCG, no KVM)
+Workflow run: 51431175572, job stable-edition, conclusion: success
+Commit: cb9480f746c5daa6f192c68b1b5793d528c60893
+Evidence artifact: zinerom-ultrastable-evidence (11,245 bytes)
+ISO artifact: ZineROM-PC-UltraStable-x86_64 (2,542,047,367 bytes, includes .sha256)
+CI release job: skipped (no stable-v tag; expected)
+
+From qemu-stable/result.txt:
+mode=uefi
+screenshots=15 distinct_frames=12
+serial contains 'android': 2 hits
+serial contains 'ZineROM': 9 hits
+serial contains 'Booting': 2 hits
+latest.png written (1280x800)
+result: BOOT-SIGNAL (>=2 distinct frames, no kernel panic in serial)
+
+Static audit in the same run: 48 passed, 0 failed.
+ISO validation in the same run: passed (built from pinned base, fsck.erofs).
+
+Observed from the serial log and latest.png (1280x800):
+- OVMF UEFI -> GRUB shows the ZineROM PC Ultra Stable menu entries.
+- GRUB counts down 10 s and starts "ZineROM PC Ultra Stable Live (Android 17)".
+- Kernel and initrd load; pc-init mounts system.img and starts Android init.
+- 15 screenshots were taken, 12 distinct frames. The final screen is the
+  Android boot animation (three white dots on black at 1280x800).
+- TCG also changes frames during the boot animation. No kernel panic appears
+  in the serial log. The desktop was not observed within the 15-minute run.
+
+Limits:
+- QEMU TCG only (no /dev/kvm in the CI runner). This is diagnostic evidence,
+  not physical laptop evidence. Levels G-J remain untested.
+- No hardware driver (display GPU, Wi-Fi, audio, touchpad, suspend) is
+  verified by this QEMU run.
+- Desktop, installer runtime, reboot and shutdown were not verified.
