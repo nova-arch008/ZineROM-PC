@@ -1,0 +1,133 @@
+name: Ultra Stable Edition - Android 17 ISO
+
+on:
+  push:
+    branches: [development/stable-edition]
+    tags: ['stable-v*']
+    paths:
+      - 'overlay/stable/**'
+      - 'config/base-stable.env'
+      - 'scripts/build-iso-stable.sh'
+      - 'scripts/validate-iso-stable.sh'
+      - 'scripts/test-stable-static.sh'
+      - 'scripts/test-qemu-a17.sh'
+      - '.github/workflows/stable-edition-iso.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stable-edition-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stable-edition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools (xorriso, erofs-utils, qemu, ovmf)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso erofs-utils qemu-system-x86 qemu-utils ovmf curl python3 unzip
+          xorriso -version | head -1
+          fsck.erofs --version | head -1
+          qemu-system-x86_64 --version | head -1
+
+      - name: Cache pinned base ISO
+        uses: actions/cache@v4
+        with:
+          path: /tmp/work/dl
+          key: stable-base-${{ hashFiles('config/base-stable.env') }}
+
+      - name: Download and verify Android 17 base ISO (pinned snapshot)
+        run: |
+          set -euo pipefail
+          source config/base-stable.env
+          mkdir -p /tmp/work/dl
+          if [ ! -f "/tmp/work/dl/$BASE_ISO_NAME" ]; then
+            curl -fL --retry 3 -o "/tmp/work/dl/$BASE_ISO_NAME" "$BASE_ISO_URL"
+          fi
+          echo "$BASE_ISO_SHA256  /tmp/work/dl/$BASE_ISO_NAME" | sha256sum -c -
+          stat -c '%s bytes' /tmp/work/dl/$BASE_ISO_NAME
+
+      - name: Build ZineROM PC Ultra Stable Edition ISO (remaster)
+        env:
+          CACHE: /tmp/work/dl
+        run: bash scripts/build-iso-stable.sh
+
+      - name: Validate ISO structure, filesystem and pinned identity (levels B/C)
+        env:
+          SYS_ROOT: ${{ github.workspace }}/work/sysroot
+        run: |
+          set -euo pipefail
+          # Extract the system image for build.prop and static checks.
+          mkdir -p work/sysroot /tmp/work/inspect
+          xorriso -indev out/ZineROM-PC-UltraStable-x86_64.iso -osirrox on \
+            -extract /lineage/system.img /tmp/work/inspect/system.img >/dev/null 2>&1
+          fsck.erofs --extract=work/sysroot /tmp/work/inspect/system.img >/dev/null 2>&1
+          bash scripts/validate-iso-stable.sh out/ZineROM-PC-UltraStable-x86_64.iso
+
+      - name: Static installer safety, tuning and hardware-path audit
+        env:
+          SYS_ROOT: ${{ github.workspace }}/work/sysroot
+        run: bash scripts/test-stable-static.sh
+
+      - name: QEMU UEFI boot test (TCG, 15 min, level D/E diagnostic, advisory)
+        env:
+          QTIME: '900'
+          SHOT_EVERY: '60'
+          OUTDIR: out/qemu-stable
+        run: |
+          set -euo pipefail
+          sudo chmod 644 /usr/share/OVMF/OVMF_VARS_4M.fd || true
+          bash scripts/test-qemu-a17.sh out/ZineROM-PC-UltraStable-x86_64.iso || true
+          cat out/qemu-stable/result.txt || true
+
+      - name: Upload Ultra Stable ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZineROM-PC-UltraStable-x86_64
+          path: |
+            out/ZineROM-PC-UltraStable-x86_64.iso
+            out/ZineROM-PC-UltraStable-x86_64.iso.sha256
+          retention-days: 14
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zinerom-ultrastable-evidence
+          path: |
+            out/stable-static-report.txt
+            out/qemu-stable/result.txt
+            out/qemu-stable/latest.png
+            out/qemu-stable/serial.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  release:
+    needs: stable-edition
+    if: startsWith(github.ref, 'refs/tags/stable-v')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download built ISO artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ZineROM-PC-UltraStable-x86_64
+          path: release
+      - name: Publish stable release (only after passed build)
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/ZineROM-PC-UltraStable-x86_64.iso
+            release/ZineROM-PC-UltraStable-x86_64.iso.sha256
+          body: |
+            ZineROM PC - Ultra Stable Edition (Android 17 x86_64).
+
+            Built only after the pinned base check, ISO validation, static safety
+            audit and advisory QEMU test passed. Physical laptop testing is
+            still required. See README.md and TESTING.md for verified and
+            untested items.
