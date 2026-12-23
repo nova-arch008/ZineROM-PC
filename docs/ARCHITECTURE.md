@@ -141,8 +141,10 @@ Static evidence from the pinned `system.img` only (not hardware tests):
 - I: installed system boot verified.
 - J: stability testing completed.
 
-Local status: A-C pass. D-J need QEMU/CI evidence and real laptop tests.
-QEMU is diagnostic only.
+Status: A-C pass locally and in CI run `51431175572`. D passes in QEMU
+only (OVMF -> ZineROM menu -> kernel -> Android init -> boot animation).
+E is partial in QEMU (boot animation reached, desktop not seen in 900 s TCG).
+F-J still need real evidence. QEMU is diagnostic only.
 
 ## Security and legal
 
