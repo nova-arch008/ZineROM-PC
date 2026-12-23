@@ -43,10 +43,19 @@ Format follows Keep a Changelog. Dates are UTC.
   `.../202612230927:userdebug/test-keys`.
 - Built `out/ZineROM-PC-UltraStable-x86_64.iso`: 2,872,836,096 bytes,
   SHA-256 `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948`.
-- Validation: 61/61 passed locally (A-C). Static safety/tuning/hardware-path
-  audit passed (static evidence only).
-- No physical laptop boot, installation, desktop, driver, reboot, shutdown or
-  stability test yet. CI QEMU result pending first push.
+- Validation: 61/61 passed locally and in CI (A-C). Static safety/tuning/
+  hardware-path audit: 48/48 passed (static evidence only).
+- CI run `51431175572` success (commit `cb9480f`): base verify, build,
+  validation, static audit, 15-minute advisory QEMU UEFI test, artifact upload.
+  ISO artifact `ZineROM-PC-UltraStable-x86_64` (2,542,047,367 bytes); evidence
+  artifact `zinerom-ultrastable-evidence` (11,245 bytes). Release job skipped
+  (no `stable-v*` tag).
+- QEMU UEFI diagnostic: ZineROM menu -> kernel/initrd -> pc-init -> Android
+  init -> boot animation (15 screenshots, 12 distinct frames, 900 s, TCG, no
+  kernel panic). Desktop not observed in 900 s. Details in
+  `docs/qemu-stable-result.txt`.
+- No physical laptop boot, desktop, driver, installation, reboot, shutdown or
+  stability test yet.
 
 #### Not changed
 - Kernel, initrd, `system.img`, shim, GRUB, `efi.img` and boot records stay
