@@ -1,77 +1,88 @@
-# ZineROM PC - Next Task / Checkpoint
+# ZineROM PC — Next Task / Checkpoint
 
-Last updated: 2026-12-23 (Experimental Android 17 branch)
+Last updated: 2026-12-23 (Ultra Stable Edition, branch `development/stable-edition`)
 
 ## Current checkpoint
 
-- Branch: `development/experimental` (created from `development/alpha-1`).
-  Alpha 1 and Alpha 2 are preserved on `development/alpha-1`.
-- Base: pinned upstream LineageOS 24.0 for x86_64 PCs snapshot
-  2026-12-22 (Android 17 / API 37), SHA-256
-  `cf382f1663ecb2fb4ab7200537f5b6672917cdf3b2b7689b0f601f4533598d4c`,
-  size 2,872,686,592 bytes. See `config/base-experimental.env`.
-- Built artifact: `out/ZineROM-PC-Experimental-x86_64.iso` with `.sha256`.
-- Boot menu: `overlay/experimental/grub.cfg`. New recovery, diagnostics and
-  Intel-only fallback entries. Kernel, initrd, system image, shim and GRUB
-  are byte-identical to the pinned upstream ISO.
-- Validation: `scripts/validate-iso-experimental.sh`.
-- CI: `.github/workflows/experimental-a17-iso.yml`. Run `51342185211`
-  success: build, validation, advisory QEMU UEFI, ISO/evidence artifacts.
-  QEMU TCG reached Android init and zygote preload at 586.43 s; no desktop.
+- Branch: `development/stable-edition` (created from `development/experimental`
+  at `17babee`). Alpha 1, Alpha 2 and Experimental branches are preserved.
+- Selected base: **CapivaOS / LineageOS 24.0 for x86_64 PCs**, Android 17,
+  upstream build `lineage-pc-combined-20261223-0927.iso` (2026-12-23).
+  - Size 2,872,739,840 bytes
+  - SHA-256 `d71adf7cd67b90939984bf305477c568cea490c138b4c493253e4c611f3df9fd`
+  - Kernel `7.2.15-lineage-pc`, initrd 21,544,460 bytes, `system.img`
+    2,810,761,216 bytes (EROFS), 4,808 modules, 4,178 firmware files
+  - Android 17 / API 37, security patch 2026-12-01
+  - Pin: `config/base-stable.env`
+- Built artifact: `out/ZineROM-PC-UltraStable-x86_64.iso`
+  - Size 2,872,836,096 bytes
+  - SHA-256 `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948`
+- Boot menu: `overlay/stable/grub.cfg` — default Live with exact upstream
+  command line; Installer hint; persistent live; Intel UHD 620 only
+  (`amdgpu.modeset=0`); safe graphics (`nomodeset`); Diagnostics; Recovery
+  (installed system, shim, Windows, firmware settings, reboot, power off);
+  Help.
+- Validation: `scripts/validate-iso-stable.sh` **61/61 passed locally**.
+- Static audit: `scripts/test-stable-static.sh` passed locally (static
+  evidence only).
+- CI: `.github/workflows/stable-edition-iso.yml` added. **First run result not
+  recorded yet.**
 - No physical laptop test yet. No hardware driver claimed as verified.
 
 ## Completed in this cycle
 
-1. Verified that the upstream `lineageos-pc-latest.iso` URL changed on
-   2026-12-23. Pinned the new image separately; kept Alpha 2 pin intact.
-2. Inspected the new image: Android 17, API 37, build
-   `CP2A.260605.016/202612221705`, Linux 7.2 kernel, 4,808 kernel modules
-   and 4,177 firmware files. Driver modules and firmware for the IdeaPad
-   target are present (static evidence, not hardware tests).
-3. Investigated the upstream installer `PcInstaller` + `pc-installd`:
-   refuses BitLocker/LUKS/LVM/RAID/encrypted/live-USB targets; shows a
-   confirmation before writing; adds a partition only on confirmation;
-   keeps other partitions and the ESP; writes `EFI/LineageOS` boot files;
-   adds a Windows chainload entry. It does not enforce an 80-90 GB minimum.
-4. Added separate experimental boot menu with Live, Installer, persistent
-   live, safe graphics, Intel-only fallback, diagnostics, recovery,
-   installed-system chainload, Windows chainload, firmware settings, help.
-5. Added Experimental build, validation and CI workflow.
-6. CI run `51342185211` passed. QEMU advisory evidence: Experimental menu,
-   kernel, Android init, zygote preload at 586.43 s under TCG; desktop not
-   reached in 600 s. Details in `docs/TESTING.md` and
-   `docs/qemu-experimental-result.txt`.
+1. Created branch `development/stable-edition`.
+2. Evaluated Android 16 vs Android 17 PC bases. Found no ready maintained
+   Android 16 x86_64 PC image; selected maintained Android 17 CapivaOS base.
+   Wrote `docs/STABLE_BASE_SELECTION.md`.
+3. Detected upstream snapshot changed to `20261223-0927` with stability fixes.
+   Pinned and verified new base by size, SHA-256 and `system/build.prop`.
+4. Inspected new `system.img`: modules/firmware for UHD 620, Radeon 530,
+   Intel/Qualcomm/Realtek Wi-Fi, Bluetooth, audio, input, Ethernet; zram auto
+   (half RAM, zstd), BFQ on HDD; upstream installer safety strings.
+5. Created Ultra Stable boot menu, readme, Secure Boot note.
+6. Added `build-iso-stable.sh`, `validate-iso-stable.sh` (61 checks incl.
+   `fsck.erofs`), `test-stable-static.sh`, and CI workflow with guarded
+   release job.
+7. Built ISO locally and passed validation 61/61.
+8. Updated README, BUILD_STATUS, HARDWARE_COMPATIBILITY, KNOWN_ISSUES,
+   INSTALLATION, TESTING, CHANGELOG, architecture docs.
 
 ## Remaining tasks (priority order)
 
-1. **Physical laptop test (levels E-I):** boot the Experimental ISO on the
-   Lenovo IdeaPad 330-15IKB (81DE), UEFI, Secure Boot off first. Record
-   display (UHD 620), keyboard, touchpad, Wi-Fi card, Bluetooth, audio,
-   ACPI/power, suspend/resume, Radeon 530 behavior. Update
-   `HARDWARE_COMPATIBILITY.md` and `docs/TESTING.md` with real results.
-2. **Installer partition test (levels J-K):** on a real or virtual disk,
-   create a dedicated 80-90 GB partition, run PcInstaller, verify Windows
-   and ESP are untouched, reboot into the installed system, verify boot
-   logs and rollback entries. Do not format unrelated partitions.
-3. **Enforce/guide 80-90 GB target:** upstream PcInstaller accepts Linux
-   partitions smaller than 80 GB (data minimum 2 GB). Either document the
-   partition preparation clearly (done in `docs/INSTALLATION.md`) or add a
-   ZineROM-side guard in a future system image rebuild.
-4. **Installed-system branding:** upstream `pc-installd` writes the
-   installed menu title `LineageOS`. A ZineROM-branded installed menu needs
-   a rebuilt system image or patched `pc-installd`; not done yet.
-5. **QEMU/KVM validation:** a host with `/dev/kvm` should run the full
-   desktop test (levels E-G) and take screenshots. TCG in this sandbox is
-   too slow to reach the desktop in a short run.
-6. **Hardware fixes:** add a kernel command-line or init patch only if a
-   real laptop test shows a concrete failure (for example Radeon 530
-   suspend, Wi-Fi card variant, Elan touchpad).
+1. **Push branch and run CI.** Push `development/stable-edition`; wait for
+   workflow run; download and inspect QEMU evidence; record run ID, result and
+   artifact names in `BUILD_STATUS.md`, `TESTING.md`, `NEXT_TASK.md`.
+2. **Physical laptop test (levels D–G):** boot Ultra Stable live ISO on the
+   Lenovo IdeaPad 330-15IKB (81DE), UEFI, Secure Boot off first. Record:
+   - desktop, keyboard, touchpad
+   - Intel UHD 620 display, brightness, video
+   - Radeon 530 behavior with default and `amdgpu.modeset=0` entries
+   - audio, Wi-Fi card model, Bluetooth, Ethernet
+   - ACPI, thermal, suspend/resume
+   Update `HARDWARE_COMPATIBILITY.md` and `TESTING.md` with real results.
+3. **Installer disk test (levels H–I):** use a real disk or virtual disk.
+   Create a dedicated 90 GB partition. Run PcInstaller. Verify Windows, ESP
+   and recovery partitions are untouched. Reboot installed system. Verify
+   rollback/previous-system entry. Do not format unrelated partitions.
+4. **Stability test (level J):** on the laptop, run sustained checks: app
+   launches, UI smoothness, memory use (`free`, `/proc/swaps`), zram active,
+   BFQ scheduler, temperature, suspend/resume cycle, reboot, shutdown, audio
+   and network after resume. Record measured results. Do not claim "zero lag"
+   or "100% stable".
+5. **QEMU/KVM validation:** if a KVM host is available, run full desktop test
+   and capture screenshots. TCG in this environment is slow.
+6. **Hardware fixes:** add a boot option or documented workaround only if a
+   real laptop test shows a concrete failure (Radeon 530, Wi-Fi variant,
+   touchpad, suspend, audio).
+7. **Release guard:** do not create a `stable-v*` tag or call the edition
+   stable until levels H–J have real evidence. The workflow release job only
+   runs after CI passes.
 
 ## Rules to keep
 
-- Do not claim a driver or boot stage works without evidence.
-- Do not call any build Samsung One UI. Genuine One UI 7/8/9 is not
-  technically achievable on this x86_64 laptop; see
-  `docs/ONEUI9_PORT_FEASIBILITY.md`.
-- Do not include Samsung binaries or proprietary vendor files.
-- Preserve Alpha 1 and Alpha 2.
+- Do not claim a driver, stability level or boot stage works without evidence.
+- Do not disable security mechanisms just to improve performance.
+- Do not add aggressive kernel patches, overclocking or undervolting.
+- Do not use Samsung One UI names, binaries or fake components.
+- Preserve Alpha 1, Alpha 2 and Experimental branches and reports.
