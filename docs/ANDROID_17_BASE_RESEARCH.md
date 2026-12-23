@@ -24,7 +24,21 @@ Sources:
 - Coverage: heise <https://www.heise.de/en/news/CapivaOS-LineageOS-24-as-an-experimental-desktop-OS-for-x86-PCs-11542413.html>,
   androidlab <https://androidlab.it/en/lineageos-24-pc-port-android-17-x86-laptops>
 
-## Selected base and verified facts
+## Snapshot change on 2026-12-23 (Experimental)
+
+The upstream `lineageos-pc-latest.iso` URL moved again on 2026-12-23. The
+current Experimental base snapshot is the 2026-12-22 image:
+
+- Size 2,872,686,592 bytes; SHA-256
+  `cf382f1663ecb2fb4ab7200537f5b6672917cdf3b2b7689b0f601f4533598d4c`.
+- `lineage/system.img` EROFS 2,810,707,968 bytes; kernel 20,170,320 bytes;
+  initrd 21,544,458 bytes.
+- build.prop: Android 17, SDK 37, security patch 2026-12-01, fingerprint
+  `LineageOS/lineage_pc_x86_64/pc_x86_64:17/CP2A.260605.016/202612221705:userdebug/test-keys`.
+- Pinned in `config/base-experimental.env`; Alpha 2 keeps the old pin in
+  `config/base-a17.env`.
+
+## Alpha 2 selected base and verified facts (archived)
 
 - Upstream ISO: `lineage-pc-combined-20261221-1630.iso` (single ISO, microG
   build; Google apps optional add-on), 2,871,074,816 bytes, SHA-256
