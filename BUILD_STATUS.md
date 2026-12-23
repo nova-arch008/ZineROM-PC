@@ -12,8 +12,9 @@ Last updated: 2026-12-23 (Experimental / Android 17 branch)
 | **Experimental base** | LineageOS 24.0 for x86_64 PCs (CapivaOS), Android 17 (API 37), Linux 7.2, Mesa 26.3.6 (iris, radeon/radeonsi, radv), minigbm, drm_hwcomposer, UEFI + BIOS + Secure Boot (shim + MOK). Pinned in `config/base-experimental.env`. |
 | Base snapshot | Upstream `lineageos-pc-latest.iso` as served 2026-12-23, 2,872,686,592 bytes, SHA-256 `cf382f1663ecb2fb4ab7200537f5b6672917cdf3b2b7689b0f601f4533598d4c`. Verified: Android 17, SDK 37, security patch 2026-12-01, fingerprint `LineageOS/lineage_pc_x86_64/pc_x86_64:17/CP2A.260605.016/202612221705:userdebug/test-keys`. |
 | **Experimental ISO** | **BUILT locally**: `out/ZineROM-PC-Experimental-x86_64.iso`, 2,872,770,560 bytes, SHA-256 `56f8ff8243ff95c311847271edbc1bbf677eeffe2c5884b3afc3be4c8338d5b4` (+ `.sha256`). Remaster keeps kernel, initrd, `system.img`, shim, GRUB and boot records byte-identical. New menu/readme/Secure Boot note only. |
-| Experimental validation | **55/55 checks passed** (levels C/D, local). Includes boot menu, recovery/diagnostics entries, kernel/initrd/system sizes, EROFS magic and build.prop identity. |
-| Experimental CI | Workflow `.github/workflows/experimental-a17-iso.yml`; download + verify, build, validate, advisory 10-minute QEMU UEFI test, ISO/evidence artifacts. See Actions for the run result. |
+| Experimental validation | **55/55 checks passed** (levels C/D, local). Includes boot menu, recovery/diagnostics entries, kernel/initrd/system sizes, EROFS magic and build.prop identity. CI validation also passed (52/52 structure checks; build.prop checks skipped without `SYS_ROOT`). |
+| Experimental CI | **PASSING**: run `51342185211` (commit `e728d67`, job `experimental-a17`) completed `success`: base download + SHA-256 check, build, structure validation, 10-minute advisory QEMU UEFI test, ISO artifact `ZineROM-PC-Experimental-x86_64` (2,542,037,193 bytes), evidence artifact `zinerom-experimental-qemu-evidence` (223,520 bytes). |
+| Experimental QEMU UEFI (advisory) | **PARTIAL**: OVMF -> ZineROM Experimental GRUB menu -> kernel/initrd -> pc-init -> Android init -> zygote resource preload; boot log screen at 586.43 s under TCG (no KVM). Desktop not reached in 600 s. No kernel panic. Evidence: CI artifact and `docs/qemu-experimental-result.txt`. |
 | Physical laptop test | **NO** (levels H-I not reached) |
 | Installer test | **NO** on real/virtual disk (levels J-K not reached) |
 | Genuine Samsung One UI | **Not possible** on this x86_64 laptop with public firmware/tools. Report: `docs/ONEUI9_PORT_FEASIBILITY.md`. |
@@ -26,9 +27,9 @@ Last updated: 2026-12-23 (Experimental / Android 17 branch)
 | B | Build completed | **PASS** - remaster completed locally with xorriso |
 | C | ISO generated | **PASS** - `out/ZineROM-PC-Experimental-x86_64.iso` + `.sha256` |
 | D | ISO structure validated | **PASS** - 55/55 checks |
-| E | UEFI boot verified | **NOT TESTED** for this ISO (QEMU CI is advisory) |
-| F | Android userspace started | **NOT TESTED** for this ISO |
-| G | Desktop displayed | **NOT TESTED** for this ISO |
+| E | UEFI boot verified | **PARTIAL** - QEMU OVMF UEFI boot of this ISO verified (GRUB -> kernel -> Android init); physical laptop UEFI not tested |
+| F | Android userspace started | **PARTIAL** - QEMU TCG reached Android init and zygote preload; desktop not reached |
+| G | Desktop displayed | **NOT TESTED** - desktop not reached in 600 s TCG QEMU run |
 | H | Physical laptop boot verified | **NOT TESTED** - needs the IdeaPad |
 | I | Hardware acceleration verified | **NOT TESTED** - needs the IdeaPad |
 | J | Installation verified | **NOT TESTED** - needs real/virtual disk test |

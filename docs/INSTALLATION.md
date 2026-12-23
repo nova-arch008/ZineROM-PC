@@ -66,7 +66,7 @@ partition you choose (existing or new from free space).
 
 - It does not delete, shrink or move Windows or recovery partitions.
 - It does not format the ESP.
-- It does not charge or enforce an 80-90 GB partition size; prepare it.
+- It does not change or enforce an 80-90 GB partition size; prepare it.
 - It does not brand the installed GRUB menu: the installed menu title is
   upstream `LineageOS` (written by `pc-installd`).
 - It does not add Samsung One UI components. This is not One UI.
