@@ -15,7 +15,9 @@ Last updated: 2026-12-23 (Experimental Android 17 branch)
   Intel-only fallback entries. Kernel, initrd, system image, shim and GRUB
   are byte-identical to the pinned upstream ISO.
 - Validation: `scripts/validate-iso-experimental.sh`.
-- CI: `.github/workflows/experimental-a17-iso.yml`.
+- CI: `.github/workflows/experimental-a17-iso.yml`. Run `51342185211`
+  success: build, validation, advisory QEMU UEFI, ISO/evidence artifacts.
+  QEMU TCG reached Android init and zygote preload at 586.43 s; no desktop.
 - No physical laptop test yet. No hardware driver claimed as verified.
 
 ## Completed in this cycle
@@ -35,6 +37,10 @@ Last updated: 2026-12-23 (Experimental Android 17 branch)
    live, safe graphics, Intel-only fallback, diagnostics, recovery,
    installed-system chainload, Windows chainload, firmware settings, help.
 5. Added Experimental build, validation and CI workflow.
+6. CI run `51342185211` passed. QEMU advisory evidence: Experimental menu,
+   kernel, Android init, zygote preload at 586.43 s under TCG; desktop not
+   reached in 600 s. Details in `docs/TESTING.md` and
+   `docs/qemu-experimental-result.txt`.
 
 ## Remaining tasks (priority order)
 
