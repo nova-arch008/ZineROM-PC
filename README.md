@@ -175,9 +175,9 @@ Read the full guide: [INSTALLATION.md](INSTALLATION.md).
   succeeded and uploaded artifact `ZineROM-PC-UltraStable-x86_64`
   (2,542,047,367 bytes) with a 14-day retention. Download it from the
   [Actions](https://github.com/nova-arch008/ZineROM-PC/actions) tab.
-- A file named `stable-v*` tag publishes a GitHub Release only after the build
-  and test job passes. **No stable release tag will be made before physical
-  laptop testing.** Failed builds are never published as releases.
+- A `stable-v*` tag publishes a GitHub Release only after the build and test
+  job passes. **No stable release tag will be made before physical laptop
+  testing.** Failed builds are never published as releases.
 
 Verify before writing the USB stick:
 
