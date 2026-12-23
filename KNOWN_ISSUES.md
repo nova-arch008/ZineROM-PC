@@ -12,9 +12,10 @@ Last updated: 2026-12-23 (Experimental Android 17 branch)
    `PcInstaller.apk` strings and `pc-installd`. The full flow (partition
    choice, copy, UEFI/BIOS boot files, Windows preserved, installed reboot)
    is not executed yet.
-3. **QEMU in this sandbox has no KVM.** TCG is very slow; a full desktop
-   test needs a KVM host. QEMU evidence is diagnostic only, never hardware
-   evidence.
+3. **QEMU in this sandbox has no KVM.** TCG is very slow: the CI advisory
+   UEFI run reached Android init and zygote preload at 586.43 s, but no
+   desktop in 600 s. A full desktop test needs a KVM host. QEMU evidence is
+   diagnostic only, never hardware evidence.
 4. **Upstream URL moved.** `lineageos-pc-latest.iso` changed on 2026-12-23.
    Alpha 2 (2026-12-21 image) and Experimental (2026-12-22 image) have
    different pins. The URL will move again. Keep an archived copy of the

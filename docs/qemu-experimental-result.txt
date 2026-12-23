@@ -1,0 +1,29 @@
+ZineROM PC Experimental - CI QEMU UEFI run (advisory, TCG, no KVM)
+Workflow run: 51342185211, job experimental-a17, conclusion: success
+Commit: e728d673a5ec5ed4315d90540422a61ed5b28f8b
+Evidence artifact: zinerom-experimental-qemu-evidence (223,520 bytes)
+
+From result.txt:
+mode=uefi
+screenshots=10 distinct_frames=5
+serial contains 'android': 2 hits
+serial contains 'ZineROM': 9 hits
+serial contains 'Booting': 2 hits
+latest.png written (1280x800)
+result: BOOT-SIGNAL (>=2 distinct frames, no kernel panic in serial)
+
+Observed from the serial log and latest.png (1280x800):
+- OVMF UEFI -> GRUB shows the ZineROM PC Experimental menu entries.
+- GRUB counts down 10 s and starts "ZineROM PC Experimental Live (Android 17)".
+- Kernel and initrd load; pc-init mounts system.img and starts Android init.
+- The Android userspace boot log screen appears: "LineageOS for PCs :: booting"
+  with a 586.43 s counter and "preloading" (zygote resource preload).
+- TCG logs show activity service not registered yet, audio HAL errors and
+  OverlayConfig lines. No kernel panic. The desktop was not reached in the
+  10-minute advisory run.
+
+Limits:
+- QEMU TCG only (no /dev/kvm in CI runner). This is diagnostic evidence,
+  not physical laptop evidence. Levels H-K remain untested.
+- No hardware driver (display GPU, Wi-Fi, audio, touchpad) is verified by
+  this QEMU run.

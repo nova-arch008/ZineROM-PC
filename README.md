@@ -5,9 +5,11 @@ ZineROM PC is a native, bare-metal x86_64 Android PC operating system for the
 is not a Windows application.
 
 > Status: **Experimental, Android 17 x86_64**. The Experimental ISO is built
-> and passes 55/55 structure checks. Physical laptop boot, installation and
-> hardware driver tests are NOT done yet. Read [BUILD_STATUS.md](BUILD_STATUS.md)
-> and [NEXT_TASK.md](NEXT_TASK.md) first.
+> locally (55/55 structure checks) and in CI (run `51342185211`, success).
+> CI QEMU UEFI reached Android init and zygote preload (no desktop under TCG).
+> Physical laptop boot, installation and hardware driver tests are NOT done
+> yet. Read [BUILD_STATUS.md](BUILD_STATUS.md) and [NEXT_TASK.md](NEXT_TASK.md)
+> first.
 
 ## Repository and branches
 
