@@ -3,9 +3,11 @@
 A native, bare-metal x86_64 Android PC operating system for the
 **Lenovo IdeaPad 330-15IKB (Machine Type 81DE)**.
 
-> **Current status: pre-release, local build validated, hardware not tested.**
-> The ISO build and 61-check validation passed locally. QEMU and CI results
-> are recorded in [TESTING.md](TESTING.md) and [BUILD_STATUS.md](BUILD_STATUS.md).
+> **Current status: pre-release, build and QEMU diagnostic validated, laptop hardware not tested.**
+> The local ISO passed 61/61 validation checks. CI run `51431175572` passed:
+> build, 61 checks, 48 static checks, and a 15-minute QEMU UEFI boot that reached
+> Android init and the boot animation (no desktop under TCG). Details are in
+> [TESTING.md](TESTING.md) and [BUILD_STATUS.md](BUILD_STATUS.md).
 > **No one has booted this image on the Lenovo laptop yet.** No hardware driver
 > is claimed as verified. Do not install it on a daily-use machine until you
 > have tested the live ISO and backed up your data.
@@ -110,7 +112,7 @@ table below separates static evidence from real tests.
 | Component | Static evidence in the pinned image | Laptop status |
 |---|---|---|
 | CPU i5-8250U | x86_64 Android 17; SSE4.2 supported by Kaby Lake R | Untested |
-| UEFI boot | shim + GRUB + signed kernel; UEFI and BIOS El Torito | Partially tested in QEMU only (see TESTING.md) |
+| UEFI boot | shim + GRUB + signed kernel; UEFI and BIOS El Torito | Partially tested in QEMU only: boot menu -> kernel -> Android init -> boot animation (see TESTING.md) |
 | Intel UHD 620 | `i915.ko`; Kaby Lake DMC/GuC/HuC firmware; Mesa `iris`; drm_hwcomposer | Untested |
 | AMD Radeon 530 | `amdgpu.ko`, `radeon.ko`; Polaris 12 firmware; Mesa `radeonsi`/`radv` | Untested; chip variant must be confirmed on laptop; acceleration not guaranteed |
 | Hybrid graphics | Upstream selects the GPU that drives the screen and lets idle AMD dGPUs sleep; Intel-only fallback entry | Untested |
@@ -168,8 +170,11 @@ Read the full guide: [INSTALLATION.md](INSTALLATION.md).
   `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948`
 - The GitHub Actions workflow `stable-edition-iso.yml` builds, validates and
   uploads the ISO artifact and `.sha256` file for the branch
-  `development/stable-edition`. Download the artifact from the successful run
-  in the [Actions](https://github.com/nova-arch008/ZineROM-PC/actions) tab.
+  `development/stable-edition`. Run
+  [`51431175572`](https://github.com/nova-arch008/ZineROM-PC/actions/runs/51431175572)
+  succeeded and uploaded artifact `ZineROM-PC-UltraStable-x86_64`
+  (2,542,047,367 bytes) with a 14-day retention. Download it from the
+  [Actions](https://github.com/nova-arch008/ZineROM-PC/actions) tab.
 - A file named `stable-v*` tag publishes a GitHub Release only after the build
   and test job passes. **No stable release tag will be made before physical
   laptop testing.** Failed builds are never published as releases.
@@ -227,11 +232,11 @@ QEMU is a diagnostic tool only. It is not proof that the laptop hardware works.
 
 | Level | Meaning | Status |
 |---|---|---|
-| A | Build successful | **PASS** (local; CI pending) |
-| B | ISO generated | **PASS** (local) |
-| C | ISO validated | **PASS** (61/61 local; static audit passed) |
-| D | UEFI boot verified | **PARTIAL / QEMU only** (see TESTING.md; laptop untested) |
-| E | Android userspace verified | **NOT VERIFIED** (QEMU diagnostic pending; laptop untested) |
+| A | Build successful | **PASS** (local + CI run `51431175572`) |
+| B | ISO generated | **PASS** (local + CI artifact) |
+| C | ISO validated | **PASS** (61/61 local + CI; static audit 48/48) |
+| D | UEFI boot verified | **PASS, QEMU diagnostic only** (OVMF -> menu -> kernel -> Android init -> boot animation; laptop untested) |
+| E | Android userspace verified | **PARTIAL, QEMU only** (boot animation; desktop not seen in 900 s TCG; laptop untested) |
 | F | Desktop verified | **NOT VERIFIED** |
 | G | Hardware drivers verified | **NOT TESTED** |
 | H | Installation verified | **NOT TESTED** |
@@ -251,7 +256,8 @@ See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Main limits:
 - Installed menu title is upstream `LineageOS`.
 - Secure Boot needs the upstream key or Secure Boot off.
 - Upstream URL is a moving `latest` file; exact rebuilds need an archived copy.
-- QEMU in this environment has no KVM; TCG is slow.
+- QEMU in this environment has no KVM; TCG is slow. The 15-minute CI run
+  reached the Android boot animation but not the desktop.
 
 ## Project documents
 
