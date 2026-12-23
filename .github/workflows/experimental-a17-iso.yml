@@ -1,0 +1,83 @@
+name: Experimental - Android 17 ISO
+
+on:
+  push:
+    branches: [development/experimental]
+    paths:
+      - 'overlay/experimental/**'
+      - 'config/base-experimental.env'
+      - 'scripts/build-iso-experimental.sh'
+      - 'scripts/validate-iso-experimental.sh'
+      - 'scripts/test-qemu-a17.sh'
+      - '.github/workflows/experimental-a17-iso.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: experimental-a17-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  experimental-a17:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools (xorriso, qemu, ovmf)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86 qemu-utils ovmf curl python3
+          xorriso -version | head -1
+          qemu-system-x86_64 --version | head -1
+
+      - name: Download and verify Android 17 base ISO (pinned snapshot)
+        run: |
+          set -euo pipefail
+          source config/base-experimental.env
+          mkdir -p /tmp/work/dl
+          curl -fL --retry 3 -o "/tmp/work/dl/$BASE_ISO_NAME" "$BASE_ISO_URL"
+          echo "$BASE_ISO_SHA256  /tmp/work/dl/$BASE_ISO_NAME" | sha256sum -c -
+          stat -c '%s bytes' /tmp/work/dl/$BASE_ISO_NAME
+
+      - name: Build ZineROM PC Experimental ISO (remaster)
+        env:
+          CACHE: /tmp/work/dl
+        run: bash scripts/build-iso-experimental.sh
+
+      - name: Validate ISO structure (level C/D)
+        run: bash scripts/validate-iso-experimental.sh out/ZineROM-PC-Experimental-x86_64.iso
+
+      - name: QEMU UEFI boot test (TCG, level D diagnostic, advisory)
+        env:
+          QTIME: '600'
+          SHOT_EVERY: '60'
+          OUTDIR: out/qemu-experimental
+        run: |
+          set -euo pipefail
+          sudo chmod 644 /usr/share/OVMF/OVMF_VARS_4M.fd || true
+          bash scripts/test-qemu-a17.sh out/ZineROM-PC-Experimental-x86_64.iso || true
+          cat out/qemu-experimental/result.txt || true
+
+      - name: Upload Experimental ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZineROM-PC-Experimental-x86_64
+          path: |
+            out/ZineROM-PC-Experimental-x86_64.iso
+            out/ZineROM-PC-Experimental-x86_64.iso.sha256
+          retention-days: 30
+
+      - name: Upload QEMU evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zinerom-experimental-qemu-evidence
+          path: |
+            out/qemu-experimental/result.txt
+            out/qemu-experimental/latest.png
+            out/qemu-experimental/serial.log
+          if-no-files-found: warn
+          retention-days: 30
