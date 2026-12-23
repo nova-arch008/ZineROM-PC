@@ -1,0 +1,26 @@
+ZineROM PC Experimental (Android 17) - Secure Boot
+
+This image is a remaster of the LineageOS 24.0 for PCs live ISO built by the
+CapivaOS project (upstream snapshot 2026-12-22). Its shim, GRUB and kernel
+are signed with the upstream builder's key. ZineROM PC does not hold that
+private key, so the signature of the kernel and GRUB cannot be replaced here.
+
+With Secure Boot ON, the first start from this drive shows a blue screen
+(MokManager):
+1. Press Enter, then any key within 10 seconds, and choose
+   "Enroll key from disk".
+2. Choose LINEAGE_PC and the file ENROLL_THIS_KEY_IN_MOKMANAGER.der.
+3. Choose "Continue", "Yes" and "Reboot".
+ZineROM PC starts after the restart. Each computer needs this once.
+
+If you do not want to enroll a third-party key, turn Secure Boot OFF in the
+Lenovo UEFI setup (F2) before you boot this drive.
+
+Notes:
+- The volume label LINEAGE_PC is kept from the upstream ISO because GRUB,
+  pc-init and the key-enrollment steps look for it.
+- After you install the system with the Installer app, the installed menu is
+  written by the upstream pc-installd service and uses the upstream title
+  LineageOS. Windows stays in its own partition and its own boot entry.
+- The ZineROM Recovery menu can chainload the installed system and Windows
+  Boot Manager, or open the UEFI firmware settings.
