@@ -3,6 +3,56 @@
 All notable changes to ZineROM PC are recorded here.
 Format follows Keep a Changelog. Dates are UTC.
 
+## [Unreleased] - Ultra Stable Edition (Android 17)
+
+### Ultra Stable Edition base selection, ISO build, safety tests and docs (2026-12-23)
+
+#### Added
+- Branch `development/stable-edition` (from `development/experimental`).
+- `config/base-stable.env`: pinned upstream build
+  `lineage-pc-combined-20261223-0927.iso` (2,872,739,840 bytes, SHA-256
+  `d71adf7c...fdf9fd`), Android 17 / API 37, security patch 2026-12-01.
+- `overlay/stable/grub.cfg`: Ultra Stable menu with exact upstream default
+  command line, Installer hint, persistent live, Intel UHD 620 only
+  (`amdgpu.modeset=0`), safe graphics (`nomodeset`), diagnostics, recovery
+  and Windows chainload, UEFI firmware settings, help.
+- `overlay/stable/ZINEROM_README.TXT`, `SECURE_BOOT.txt`.
+- `scripts/build-iso-stable.sh`, `scripts/validate-iso-stable.sh` (61 checks,
+  including `fsck.erofs`), `scripts/test-stable-static.sh`.
+- `.github/workflows/stable-edition-iso.yml`: cache/verify base, build,
+  validation, static audit, 15-minute advisory QEMU UEFI test, artifacts,
+  and guarded `stable-v*` release job.
+- `INSTALLATION.md`, `TESTING.md`, `docs/STABLE_BASE_SELECTION.md`.
+- `docs/ARCHITECTURE.md` updated for Ultra Stable Edition.
+
+#### Changed
+- Project direction: Samsung One UI objective cancelled. Ultra Stable Edition
+  targets reliability for the Lenovo IdeaPad 330-15IKB (81DE).
+- README rewritten as a public project README with verified / partial /
+  untested / unsupported status.
+- BUILD_STATUS, HARDWARE_COMPATIBILITY, KNOWN_ISSUES, NEXT_TASK updated for
+  the Ultra Stable A-J verification model and 90 GB target partition.
+- `docs/INSTALLATION.md` and `docs/TESTING.md` now point to the root current
+  guides; earlier Experimental versions stay in git history.
+
+#### Verified
+- Selected base: no ready maintained Android 16 x86_64 PC image found;
+  maintained Android 17 CapivaOS selected on technical evidence.
+- New base inspected: 4,808 kernel modules, 4,178 firmware files;
+  `system/build.prop` Android 17, SDK 37, fingerprint
+  `.../202612230927:userdebug/test-keys`.
+- Built `out/ZineROM-PC-UltraStable-x86_64.iso`: 2,872,836,096 bytes,
+  SHA-256 `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948`.
+- Validation: 61/61 passed locally (A-C). Static safety/tuning/hardware-path
+  audit passed (static evidence only).
+- No physical laptop boot, installation, desktop, driver, reboot, shutdown or
+  stability test yet. CI QEMU result pending first push.
+
+#### Not changed
+- Kernel, initrd, `system.img`, shim, GRUB, `efi.img` and boot records stay
+  byte-identical to the pinned upstream ISO. No extra kernel tuning. No
+  Samsung binary included.
+
 ## [Unreleased] - Experimental (Android 17)
 
 ### Experimental ISO, recovery/diagnostics menu, new pinned base (2026-12-23)
