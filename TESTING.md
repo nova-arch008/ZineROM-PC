@@ -9,12 +9,12 @@ Base: CapivaOS / LineageOS 24.0 PC, `lineage-pc-combined-20261223-0927.iso`
 
 | Level | Meaning | Status | Evidence |
 |---|---|---|---|
-| A | Build successful | **PASS** (local) | Base size + SHA-256 verified; xorriso remaster completed |
-| B | ISO generated | **PASS** (local) | ISO 2,872,836,096 bytes; `.sha256` matches |
-| C | ISO validated | **PASS** (local) | 61/61 checks; static audit passed; `fsck.erofs` passed |
-| D | UEFI boot verified | **PENDING CI** | QEMU UEFI diagnostic queued; **not tested on laptop** |
-| E | Android userspace verified | **NOT VERIFIED** | QEMU diagnostic pending; not tested on laptop |
-| F | Desktop verified | **NOT VERIFIED** | Not reached yet |
+| A | Build successful | **PASS** (local + CI) | Base size + SHA-256 verified; xorriso remaster completed in run `51431175572` |
+| B | ISO generated | **PASS** (local + CI) | Local ISO 2,872,836,096 bytes; `.sha256` matches; CI artifact uploaded |
+| C | ISO validated | **PASS** (local + CI) | 61/61 checks; static audit 48/48; `fsck.erofs` passed |
+| D | UEFI boot verified | **PASS (QEMU diagnostic only)** | CI QEMU OVMF: ZineROM menu -> kernel -> Android init -> boot animation; **laptop UEFI not tested** |
+| E | Android userspace verified | **PARTIAL (QEMU diagnostic only)** | Android boot animation reached; desktop not observed in 900 s TCG; **laptop untested** |
+| F | Desktop verified | **NOT VERIFIED** | Not reached in the 900 s TCG QEMU run |
 | G | Hardware drivers verified | **NOT TESTED** | Needs physical laptop |
 | H | Installation verified | **NOT TESTED** | Needs real or virtual disk test |
 | I | Installed system boot verified | **NOT TESTED** | Needs installed-system test |
@@ -69,8 +69,8 @@ Checks include:
 
 ## Static audit (`scripts/test-stable-static.sh`)
 
-Static evidence only. Run with `SYS_ROOT=work/sysroot`. Result is recorded in
-`out/stable-static-report.txt`.
+Static evidence only. Run with `SYS_ROOT=work/sysroot`. Local and CI result:
+**48 passed, 0 failed**. Report is recorded in `out/stable-static-report.txt`.
 
 | Test area | Result | Notes |
 |---|---|---|
@@ -89,17 +89,17 @@ driver works.
 | # | Test | How tested | Result |
 |---|---|---|---|
 | 1 | ISO integrity | Size + SHA-256 + xorriso layout | **PASS** |
-| 2 | UEFI boot structure | El Torito UEFI/BIOS, hybrid MBR/GPT, shim/GRUB files, QEMU UEFI plan | **PASS (structure)**; boot in QEMU pending |
+| 2 | UEFI boot structure | El Torito UEFI/BIOS, hybrid MBR/GPT, shim/GRUB files, QEMU OVMF UEFI boot in CI run `51431175572` | **PASS (QEMU only)**; laptop untested |
 | 3 | Kernel and initramfs | Pinned sizes, bzImage magic, `pc-init` in initrd | **PASS** |
 | 4 | Android system image | EROFS magic, `fsck.erofs`, build.prop identity | **PASS** |
 | 5 | Installer safety | Static strings of PcInstaller/pc-installd; menu has no Auto Install | **PASS (static)**; runtime untested |
 | 6 | Partition detection | Static installer strings only; no disk test yet | **NOT TESTED** (runtime) |
 | 7 | Filesystem integrity | `fsck.erofs` on extracted `system.img` | **PASS** |
-| 8 | Boot reliability | QEMU advisory pending; no laptop boot | **NOT TESTED** |
+| 8 | Boot reliability | QEMU UEFI reached Android boot animation in 900 s TCG, no panic; no laptop boot | **PARTIAL (QEMU only)** |
 | 9 | Memory consumption | zram configuration checked; no runtime measurement | **NOT TESTED** (runtime) |
 | 10 | Graphics initialization | Static modules/firmware/Mesa/drm_hwcomposer checks only | **NOT TESTED** (runtime) |
-| 11 | Android userspace | QEMU advisory pending; no laptop test | **NOT TESTED** |
-| 12 | Desktop startup | QEMU advisory pending; no laptop test | **NOT TESTED** |
+| 11 | Android userspace | QEMU reached Android init and boot animation; no laptop test | **PARTIAL (QEMU only)** |
+| 12 | Desktop startup | QEMU boot animation seen; desktop not reached in 900 s TCG; no laptop test | **NOT TESTED** |
 | 13 | Reboot | No runtime test yet | **NOT TESTED** |
 | 14 | Shutdown | No runtime test yet | **NOT TESTED** |
 
@@ -114,7 +114,29 @@ Steps: cache/verify pinned base, build, validate (with extracted `SYS_ROOT` and
 ISO and evidence. Release job runs only after the build job passes and only on
 a `stable-v*` tag.
 
-CI run result and QEMU evidence: **to be recorded after the first push.**
+### CI run `51431175572` (success)
+
+- Trigger: `workflow_dispatch` on commit `cb9480f` (`development/stable-edition`).
+- Base download + SHA-256 check: success.
+- Build remaster: success.
+- Validation with extracted `SYS_ROOT` and `fsck.erofs`: success.
+- Static audit: **48 passed, 0 failed**.
+- QEMU UEFI test (900 s, TCG, no KVM): success / `BOOT-SIGNAL`.
+  - 15 screenshots, **12 distinct frames**; serial contains `ZineROM` 9 times,
+    `Booting` 2 times.
+  - Serial shows the ZineROM Ultra Stable GRUB menu and
+    `Booting 'ZineROM PC Ultra Stable Live (Android 17)'`.
+  - Final 1280x800 frame is the Android boot animation (three white dots on
+    black). No kernel panic. Desktop not observed in 900 s.
+- Artifacts uploaded:
+  - `ZineROM-PC-UltraStable-x86_64` (2,542,047,367 bytes, includes `.sha256`)
+  - `zinerom-ultrastable-evidence` (11,245 bytes)
+- Release job skipped (no `stable-v*` tag; expected).
+
+This confirms the UEFI boot path and Android init/boot animation in QEMU only.
+It does not verify laptop boot, GPU acceleration, Wi-Fi, audio, touchpad,
+suspend, installation, desktop, reboot or shutdown. Details:
+`docs/qemu-stable-result.txt`.
 
 ## Reproduce locally
 
