@@ -1,96 +1,119 @@
 # ZineROM PC
 
-ZineROM PC is a bare-metal x86_64 Android PC operating system for the
+ZineROM PC is a native, bare-metal x86_64 Android PC operating system for the
 **Lenovo IdeaPad 330-15IKB (Machine Type 81DE)**. It is not an emulator and it
 is not a Windows application.
 
-> Status: **Alpha 2, Android 17 x86_64, in development**. The Alpha 2 ISO is
-> built and structurally validated (43/43); QEMU boot is partial; physical
-> laptop boot is NOT tested yet. Alpha 1 (Android 13) is archived. Read
-> [BUILD_STATUS.md](BUILD_STATUS.md) first.
+> Status: **Experimental, Android 17 x86_64**. The Experimental ISO is built
+> and passes 55/55 structure checks. Physical laptop boot, installation and
+> hardware driver tests are NOT done yet. Read [BUILD_STATUS.md](BUILD_STATUS.md)
+> and [NEXT_TASK.md](NEXT_TASK.md) first.
 
-## Repository
+## Repository and branches
 
 - GitHub: <https://github.com/nova-arch008/ZineROM-PC> (public)
-- Development branch: `development/alpha-1` (stable seed on `main`)
-- CI: GitHub Actions workflow `Build ZineROM PC Alpha 1 ISO`
-  (build, installer tests, ISO validation, QEMU test, ISO artifact, release on
-  `v*` tags).
+- `development/experimental` - current Android 17 experimental work.
+- `development/alpha-1` - Alpha 1 (Android 13) and Alpha 2 (Android 17),
+  preserved.
+- `main` - Day 1 seed.
 
-Note: the GitHub app is connected as `nova-arch008`, so the repository lives
-under that account, not under `ZineFather`. See `BUILD_STATUS.md`.
+Note: the GitHub app is connected as `nova-arch008`. The repository is
+`nova-arch008/ZineROM-PC`, not `ZineFather/ZineROM-PC`.
 
-## Honest position on Samsung One UI (7, 8 and 9)
+## Honest position on Samsung One UI
 
 ZineROM PC is **not** a Samsung One UI port. Genuine Samsung One UI 7, 8 or 9
 cannot be built as a native x86_64 system for this laptop with public firmware
 and tools. All three are ARM64-only and depend on closed Samsung framework
 code, Samsung HALs, Samsung kernel/TrustZone features and Samsung signing.
-Samsung firmware is proprietary and cannot be redistributed. See
+Samsung firmware is proprietary and cannot be redistributed. One UI 8 is the
+most viable hypothetical candidate, but it is still blocked on x86_64. See
 [docs/ONEUI9_PORT_FEASIBILITY.md](docs/ONEUI9_PORT_FEASIBILITY.md).
 
-One UI 8 (Android 16) is the most viable of the three for a hypothetical future
-port, because it has the most documented non-Samsung port tooling. It is still
-blocked on x86_64. No emulator is a final solution.
-
-The current native Alpha 2 baseline is Android 17 x86_64 with ZineROM boot
-menus, branding and a hardened installer. It is not genuine One UI and must
-not be called One UI. The earlier "original interface inspired by One UI" idea
-is not built and is not a substitute for the owner's genuine One UI objective.
+The system is a clearly labelled, general Android PC system. It is not fake
+Samsung software and does not use Samsung names, logos or binaries.
 
 ## Base system
 
-- Current base (Alpha 2): LineageOS 24.0 for x86_64 PCs (CapivaOS), Android
-  17, API 37, kernel 7.2.15-lineage-pc. Pinned in `config/base-a17.env`.
-- Archived base (Alpha 1): Bliss OS 16.9.7 FOSS Generic (x86_64, Android 13,
-  kernel 6.1.112-gloria-xanmod1).
-- Decision records: [docs/ANDROID_17_BASE_RESEARCH.md](docs/ANDROID_17_BASE_RESEARCH.md),
-  [docs/BASE_SELECTION.md](docs/BASE_SELECTION.md).
+- Experimental base: **LineageOS 24.0 for x86_64 PCs** (CapivaOS / device
+  `pc_x86_64`), Android 17 (API 37), Linux 7.2, Mesa 26.3.6 (iris, radeon/
+  radeonsi, radv), minigbm, drm_hwcomposer, UEFI + BIOS + Secure Boot
+  (shim + MOK).
+- Pinned snapshot: 2026-12-22, size 2,872,686,592 bytes, SHA-256
+  `cf382f1663ecb2fb4ab7200537f5b6672917cdf3b2b7689b0f601f4533598d4c`.
+  See `config/base-experimental.env`.
+- Upstream download URL is a moving `latest` file. It changed on 2026-12-23.
+  Alpha 2 keeps its old pin; Experimental pins the new image. Keep an archive
+  copy for exact rebuilds.
+- Base research: [docs/ANDROID_17_BASE_RESEARCH.md](docs/ANDROID_17_BASE_RESEARCH.md)
+  and [docs/BASE_SELECTION.md](docs/BASE_SELECTION.md).
 
-## What the ZineROM build changes
+## What the Experimental build changes
 
-- Boot menus (GRUB2 UEFI and isolinux BIOS): Live, Live PC Mode, Live No
-  Setup Wizard, Installer, Diagnostics and troubleshooting, existing
-  Windows/UEFI chainload. No Auto Install or Auto Update entries.
-- Installer safety guard: installs only to a dedicated ext4/ext3/ext2/empty
-  Linux partition of at least 32 GB (80-90 GB recommended). Refuses
-  NTFS/FAT/exFAT/BitLocker/LUKS/LVM/swap and EFI System Partitions, never
-  formats the ESP, refuses `AUTO_INSTALL`, and requires typing `INSTALL`.
-- Branding: ZineROM PC title, UEFI boot entry `ZineROM-PC`, install folder
-  `android-alpha1`.
+- Boot menu in `/boot/grub/grub.cfg` and `loopback.cfg`:
+  - Live, Installer hint, persistent live on USB, safe graphics (`nomodeset`),
+    Intel UHD 620 only (`amdgpu.modeset=0`).
+  - Diagnostics and hardware probes: serial console, ADB over network,
+    verbose logs, live without KernelSU.
+  - Recovery and rescue: chainload installed system (`EFI/LineageOS`),
+    shim chainload, Windows Boot Manager, UEFI firmware settings.
+  - Help: readme and Secure Boot note.
+- ZineROM Experimental readme and Secure Boot note.
+- Kernel, initrd, `system.img`, shim, GRUB, `efi.img` and boot records stay
+  byte-identical to the verified upstream ISO.
+
+The upstream installer (`PcInstaller` app + `pc-installd`) installs to a
+folder `lineage/` on a chosen Linux partition, refuses BitLocker/LUKS/LVM/
+RAID/encrypted/live-USB targets, confirms before writing, keeps Windows and
+the ESP, and adds boot files in `EFI/LineageOS`. It does not enforce the
+project's 80-90 GB size target; prepare that partition first.
+
+## Build and validate
+
+```bash
+# Experimental (needs xorriso, curl, ~6 GB free)
+CACHE=/tmp/work/dl bash scripts/build-iso-experimental.sh
+bash scripts/validate-iso-experimental.sh out/ZineROM-PC-Experimental-x86_64.iso
+# Optional build.prop checks with an extracted system root:
+SYS_ROOT=/path/to/extracted-sysroot bash scripts/validate-iso-experimental.sh \
+  out/ZineROM-PC-Experimental-x86_64.iso
+```
+
+The built ISO is `out/ZineROM-PC-Experimental-x86_64.iso` with `.sha256`.
+CI: `.github/workflows/experimental-a17-iso.yml` (download, verify, build,
+validate, advisory QEMU UEFI test, artifact and evidence upload).
 
 ## Repository layout
 
 ```
-config/base.env          Upstream base URL, checksum and installer limits
-docs/                    Research, installation, testing and compatibility notes
-scripts/build-iso.sh     Verified download, overlay, repack, hybrid ISO, SHA-256
-scripts/validate-iso.sh  39 structural and content checks (level C)
-scripts/test-installer.sh Installer safety tests (fixtures + patched tree)
-scripts/test-qemu.sh     QEMU UEFI boot test with OVMF (level D evidence)
-scripts/patch-installer.py Patches the upstream text installer
-overlay/efi/boot/android.cfg   ZineROM GRUB2 menu
-overlay/isolinux/isolinux.cfg  ZineROM isolinux menu
-overlay/installer/zinerom-lib.sh  Target safety rules
-.github/workflows/build-iso.yml   CI: build, test, validate, artifact, release
+config/base-experimental.env    Experimental base URL, size, SHA-256
+config/base-a17.env             Alpha 2 base pin (archived)
+overlay/experimental/           Experimental GRUB menu, readme, Secure Boot note
+overlay/a17/                    Alpha 2 menu and notes
+scripts/build-iso-experimental.sh   Verified remaster for Experimental ISO
+scripts/validate-iso-experimental.sh 55 structure/content checks
+scripts/test-qemu-a17.sh        QEMU UEFI / direct diagnostic test
+.github/workflows/experimental-a17-iso.yml  Experimental CI
+docs/                           Research, architecture, installation, testing
 ```
 
 ## Main documents
 
-- [BUILD_STATUS.md](BUILD_STATUS.md) - current state, blockers, next steps
+- [BUILD_STATUS.md](BUILD_STATUS.md) - current state, verification, blockers
+- [NEXT_TASK.md](NEXT_TASK.md) - checkpoint and remaining tasks
 - [CHANGELOG.md](CHANGELOG.md) - project history by stage
-- [HARDWARE_COMPATIBILITY.md](HARDWARE_COMPATIBILITY.md) - target laptop hardware matrix
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - boot chain, installer, hardware path
+- [HARDWARE_COMPATIBILITY.md](HARDWARE_COMPATIBILITY.md) - target laptop matrix
 - [KNOWN_ISSUES.md](KNOWN_ISSUES.md) - blockers and limits
-- [docs/TESTING.md](docs/TESTING.md) - test report (levels A-E)
-- [docs/BASE_SELECTION.md](docs/BASE_SELECTION.md) - why Bliss OS 16.9.7
-- [docs/ONEUI9_PORT_FEASIBILITY.md](docs/ONEUI9_PORT_FEASIBILITY.md) - One UI 7/8/9 native port feasibility and blockers
-- [docs/ONE_UI_9_ANALYSIS.md](docs/ONE_UI_9_ANALYSIS.md) - Samsung component analysis
-- [docs/INSTALLATION.md](docs/INSTALLATION.md) - installation flow and safety rules
+- [docs/TESTING.md](docs/TESTING.md) - test report and evidence
+- [docs/INSTALLATION.md](docs/INSTALLATION.md) - installation flow and safety
+- [docs/ONEUI9_PORT_FEASIBILITY.md](docs/ONEUI9_PORT_FEASIBILITY.md) - One UI 7/8/9 verdict
+- [docs/BASE_SELECTION.md](docs/BASE_SELECTION.md) - base choice and risks
 
 ## License and legal notes
 
 ZineROM PC original code and patches are provided under GPL-2.0-only unless a
-file says otherwise. Upstream Bliss OS and Android-x86 components keep their
-own licenses (GPL, Apache-2.0 and others). The ISO is assembled at build time
-from an unmodified, checksum-verified upstream ISO. No proprietary firmware or
+file says otherwise. Upstream LineageOS, CapivaOS and Android components keep
+their own licenses. The ISO is assembled at build time from an unmodified,
+checksum-verified upstream ISO. No proprietary firmware, Samsung files or
 vendor binaries are stored in this repository.
