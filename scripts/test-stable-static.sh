@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# ZineROM PC Ultra Stable Edition - static safety, tuning and hardware-path audit.
+# This is static evidence from the pinned image only. It is NOT a laptop test.
+# Covers: installer safety, partition target rules, zram/scheduler tuning,
+# graphics/audio/network/input modules and firmware, and system image files.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=/dev/null
+source "$ROOT/config/base-stable.env"
+
+SYS_ROOT="${SYS_ROOT:-$ROOT/work/sysroot}"
+REPORT="${REPORT:-$ROOT/out/stable-static-report.txt}"
+PASS=0
+FAIL=0
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/zr-stable-static.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$(dirname "$REPORT")"
+exec > >(tee "$REPORT") 2>&1
+
+ok() { PASS=$((PASS + 1)); printf '  PASS  %s\n' "$1"; }
+bad() { FAIL=$((FAIL + 1)); printf '  FAIL  %s\n' "$1"; }
+check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+
+echo "ZineROM PC Ultra Stable Edition - static audit"
+echo "SYS_ROOT=$SYS_ROOT"
+[ -d "$SYS_ROOT/system" ] || { echo "SYS_ROOT/system not found"; exit 2; }
+
+find_sys() { find "$SYS_ROOT/system" -first-match 2>/dev/null; }
+
+# --- installer safety (static strings only) --------------------------------
+APK="$SYS_ROOT/system/system_ext/priv-app/PcInstaller/PcInstaller.apk"
+DAEMON="$SYS_ROOT/system/system_ext/bin/pc-installd"
+check "PcInstaller APK exists" '[ -f "$APK" ]'
+check "pc-installd exists" '[ -x "$DAEMON" ]'
+if [ -f "$APK" ]; then
+  unzip -p "$APK" 'classes*.dex' 2>/dev/null | strings > "$TMP/dex.txt"
+  unzip -p "$APK" 'resources.arsc' 2>/dev/null | strings > "$TMP/res.txt"
+fi
+if [ -x "$DAEMON" ]; then strings "$DAEMON" > "$TMP/daemon.txt"; fi
+check "installer rejects BitLocker targets" 'grep -qi "BitLocker" "$TMP/dex.txt" && grep -qi "BitLocker" "$TMP/res.txt"'
+check "installer rejects LUKS / encrypted targets" 'grep -qi "LUKS" "$TMP/dex.txt" && grep -qi "encrypted" "$TMP/res.txt"'
+check "installer rejects LVM targets" 'grep -q "LineageOS cannot read LVM volumes" "$TMP/res.txt"'
+check "installer rejects RAID targets" 'grep -qi "RAID" "$TMP/dex.txt" && grep -qi "RAID" "$TMP/res.txt"'
+check "installer has explicit confirmation before writing" 'grep -q "Nothing is written until you press Install" "$TMP/res.txt"'
+check "installer states existing files on target partition are not erased" 'grep -q "Your files on this partition will not be erased" "$TMP/res.txt"'
+check "installer identifies Windows / EFI boot handling" 'grep -q "EFI/LineageOS/grubx64.efi" "$TMP/daemon.txt" && grep -q "EFI/Microsoft/Boot/bootmgfw.efi" "$TMP/daemon.txt" && grep -q "Windows Boot Manager" "$TMP/daemon.txt"'
+check "installer refuses live USB target (pc-installd strings)" 'grep -q "install-live.id" "$TMP/daemon.txt"'
+check "pc-installd writes UEFI boot files in EFI/LineageOS" 'grep -q "EFI/LineageOS" "$TMP/daemon.txt" && grep -q "shimx64.efi" "$TMP/daemon.txt"'
+check "pc-installd writes boot entries and has no AUTO_INSTALL path" 'grep -q "EFI/LineageOS/grubx64.efi" "$TMP/daemon.txt" && ! grep -qi "AUTO_INSTALL" "$TMP/daemon.txt"'
+
+# --- 90 GB target rule in docs ---------------------------------------------
+check "INSTALLATION.md documents the dedicated 90 GB partition" 'grep -q "90 GB" "$ROOT/INSTALLATION.md"'
+check "README.md documents the dedicated 90 GB partition" 'grep -q "90 GB" "$ROOT/README.md"'
+check "README.md preserves Windows / ESP warning" 'grep -qi "EFI System Partition" "$ROOT/README.md" && grep -qi "Windows" "$ROOT/README.md"'
+
+# --- memory and scheduler tuning (upstream defaults) ------------------------
+TUNING="$SYS_ROOT/system/vendor/etc/init/init.pc.tuning.rc"
+check "zram tuning file present" '[ -f "$TUNING" ]'
+check "zram uses auto mode by default (half RAM)" 'grep -q "fstab.zram.\${persist.sys.pc.zram:-auto}" "$TUNING" && grep -qi "half the RAM" "$SYS_ROOT/system/vendor/etc/fstab.zram.auto"'
+check "zram uses zstd compression" 'grep -qi "zstd" "$SYS_ROOT/system/vendor/etc/fstab.zram.auto"'
+check "zram auto/25/50 fstab files present" '[ -f "$SYS_ROOT/system/vendor/etc/fstab.zram.auto" ] && [ -f "$SYS_ROOT/system/vendor/etc/fstab.zram.25" ] && [ -f "$SYS_ROOT/system/vendor/etc/fstab.zram.50" ]'
+check "no swap read-ahead (page-cluster 0)" 'grep -q "page-cluster 0" "$TUNING"'
+check "rotational HDD uses BFQ scheduler" 'grep -q "echo bfq" "$SYS_ROOT/system/vendor/bin/pc-drivers.sh" && grep -q "rotational" "$SYS_ROOT/system/vendor/bin/pc-drivers.sh"'
+check "upstream tuning does not set overclock or undervolt options" '! grep -qiE "overclock|undervolt|msr|power_limit" "$TUNING"'
+
+# --- hardware module and firmware presence (static only) --------------------
+for m in i915 amdgpu radeon snd-hda-intel iwlwifi iwlmvm ath10k_pci rtw88_8821ce r8169 elan_i2c i2c-hid-acpi btusb; do
+  check "kernel module $m.ko present" "find \"$SYS_ROOT/system\" -name '$m.ko' | grep -q ."
+done
+for f in 'i915/kbl_dmc_ver1_01.bin.xz' 'i915/kbl_guc_ver9_39.bin.xz' 'i915/kbl_huc_4.0.0.bin.xz' \
+         'amdgpu/polaris12_smc.bin.xz' 'intel/iwlwifi/iwlwifi-7265D-29.ucode.xz' \
+         'intel/iwlwifi/iwlwifi-3160-17.ucode.xz' 'ath10k/QCA9377/hw1.0/firmware-5.bin.xz' \
+         'rtw88/rtw8821c_fw.bin.xz'; do
+  check "firmware $f present" "find \"$SYS_ROOT/system/vendor/firmware\" -path '*/$f' | grep -q ."
+done
+check "drm_hwcomposer init present" '[ -f "$SYS_ROOT/system/vendor/etc/init/hwc3-drm.rc" ]'
+check "minigbm Mesa allocator init present" '[ -f "$SYS_ROOT/system/vendor/etc/init/allocator_gbm_mesa.rc" ]'
+check "Mesa GLES library present" 'find "$SYS_ROOT/system" -name "libGLESv2_mesa.so" | grep -q .'
+check "Power HAL init present" '[ -f "$SYS_ROOT/system/vendor/etc/init/power-pc.rc" ]'
+check "audio HAL script present" '[ -x "$SYS_ROOT/system/vendor/bin/pc-audio.sh" ]'
+check "Wi-Fi / network control script present" '[ -x "$SYS_ROOT/system/system_ext/bin/pc-netctl.sh" ]'
+
+echo
+echo "Static audit result: $PASS passed, $FAIL failed"
+echo "NOTE: static evidence only; no hardware driver, desktop, reboot, shutdown or installation was tested on the laptop."
+[ "$FAIL" -eq 0 ]
