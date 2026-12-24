@@ -90,6 +90,9 @@ check "QEMU test disables S3/S4 for virtio-gpu like upstream run_vm.sh" 'grep -q
 check "QEMU test detects Watchdog and blocked DisplayManagerService" 'grep -q "WATCHDOG KILLING SYSTEM PROCESS" "$QF" && grep -q "DisplayManagerService.onBootPhase" "$QF"'
 check "QEMU test requires a desktop-like frame, not only boot animation" 'grep -q "ANDROID-DESKTOP-SIGNAL" "$QF" && grep -q "BOOT-ANIMATION-ONLY" "$QF" && grep -q "desktop_like" "$QF"'
 check "CI installs QEMU OpenGL/GUI modules, Xvfb and Mesa for virtio-vga-gl" 'grep -q "qemu-system-modules-opengl" "$WF" && grep -q "qemu-system-gui" "$WF" && grep -q "xvfb" "$WF" && grep -q "libgl1-mesa-dri" "$WF"'
+check "QEMU test captures GL frames from Xvfb with xwd (screendump has no surface)" 'grep -q "xwd -display" "$QF" && grep -q "x11-apps" "$WF"'
+check "QEMU test counts only dynamic Watchdog kill log, not static framework literal" 'grep -q "watchdog_kill_log" "$QF" && grep -q "watchdog_actual" "$QF"'
+check "CI uploads QEMU RAM marker/context and display logs for diagnosis" 'grep -q "ram-context.txt" "$WF" && grep -q "xvfb.log" "$WF" && grep -q "capture.log" "$WF"'
 check "CI does not swallow QEMU diagnostic failures" '! grep -q "test-qemu-a17.sh.*|| true" "$WF"'
 
 echo

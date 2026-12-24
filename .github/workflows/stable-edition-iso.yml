@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorriso erofs-utils qemu-system-x86 qemu-utils ovmf curl python3 unzip \
-            qemu-system-modules-opengl qemu-system-gui xvfb xauth x11-xkb-utils libgl1-mesa-dri libegl1 libgbm1 libgl1 mesa-utils
+            qemu-system-modules-opengl qemu-system-gui xvfb xauth x11-xkb-utils x11-apps libgl1-mesa-dri libegl1 libgbm1 libgl1 mesa-utils
           xorriso -version | head -1
           fsck.erofs --version | head -1
           qemu-system-x86_64 --version | head -1
@@ -109,6 +109,11 @@ jobs:
             out/qemu-stable/result.txt
             out/qemu-stable/latest.png
             out/qemu-stable/serial.log
+            out/qemu-stable/ram-markers.txt
+            out/qemu-stable/ram-context.txt
+            out/qemu-stable/qemu.log
+            out/qemu-stable/xvfb.log
+            out/qemu-stable/capture.log
           if-no-files-found: warn
           retention-days: 14
 
