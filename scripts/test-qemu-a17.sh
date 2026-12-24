@@ -12,6 +12,13 @@
 #
 # QEMU screendump returns "no surface" on GL scanouts (virtio-vga-gl), so frames
 # are captured from the Xvfb root window with xwd and converted to PPM here.
+#
+# Desktop verification (diagnostic only): the VM boots the GRUB diagnostics entry
+# "Debug: ADB over the network (TCP 5555)" with a user-mode NIC. The helper
+# scripts/qemu-desktop-drive.py approves the ADB key on screen, steps through the
+# PC Setup Wizard with UI Automator dumps, and requires the real launcher to be
+# visible and Settings to open and return home. Without that evidence the run
+# fails; QEMU never counts as laptop evidence.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,7 +29,11 @@ SHOT_EVERY="${SHOT_EVERY:-60}"
 MEM="${MEM:-4096}"
 CPUS="${CPUS:-2}"
 RES="${RES:-1280x800}"
+XVFB_RES="${XVFB_RES:-1920x1200}"
 OUTDIR="${OUTDIR:-$ROOT/out/qemu-stable}"
+ENABLE_ADB_AUTOMATION="${ENABLE_ADB_AUTOMATION:-1}"
+ADB_PORT="${ADB_PORT:-15555}"
+ADB="${ADB:-adb}"
 QEMU="${QEMU:-qemu-system-x86_64}"
 OVMF_CODE="${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.fd}"
 OVMF_VARS="${OVMF_VARS:-/usr/share/OVMF/OVMF_VARS_4M.fd}"
@@ -38,7 +49,12 @@ rm -f "$OUTDIR"/screen-*.ppm "$OUTDIR"/screen-*.xwd "$OUTDIR"/serial.log \
   "$OUTDIR"/monitor.sock "$OUTDIR"/ovmf_vars.fd "$OUTDIR"/result.txt \
   "$OUTDIR"/latest.png "$OUTDIR"/guest-ram-low.bin "$OUTDIR"/ram-markers.txt \
   "$OUTDIR"/ram-context.txt "$OUTDIR"/qemu.log "$OUTDIR"/xvfb.log \
-  "$OUTDIR"/capture.log
+  "$OUTDIR"/capture.log "$OUTDIR"/automation.log "$OUTDIR"/automation.done \
+  "$OUTDIR"/automation-driver.out "$OUTDIR"/automation-ui-*.xml \
+  "$OUTDIR"/desktop-state.txt "$OUTDIR"/activity-current.txt \
+  "$OUTDIR"/window-geom.txt "$OUTDIR"/grub-select.log \
+  "$OUTDIR"/adb-auth.png "$OUTDIR"/adb-launcher.png "$OUTDIR"/adb-launcher-home.png \
+  "$OUTDIR"/adb-settings.png "$OUTDIR"/adb-last.png
 cp "$OVMF_VARS" "$OUTDIR/ovmf_vars.fd" 2>/dev/null || true
 
 command -v xwd >/dev/null 2>&1 || {
@@ -46,16 +62,40 @@ command -v xwd >/dev/null 2>&1 || {
   exit 2
 }
 
-# Capture the root window of the Xvfb display (QEMU SDL GL window) and convert
-# XWD to binary PPM. QEMU's own screendump has no surface on virtio-vga-gl.
+# Find the QEMU SDL window on the Xvfb root and return "X Y W H". The Xvfb screen
+# is larger than the guest so the window is never clipped; frames are cropped to
+# the window for evidence and analysis.
+get_geom() {
+  command -v xdotool >/dev/null 2>&1 || return 0
+  local name ids id geo
+  for name in "ZineROM PC Ultra Stable" "ZineROM" "QEMU"; do
+    ids=$(xdotool search --onlyvisible --name "$name" 2>/dev/null || true)
+    for id in $ids; do
+      geo=$(xdotool getwindowgeometry --shell "$id" 2>/dev/null || true)
+      X=0; Y=0; WIDTH=0; HEIGHT=0
+      eval "$geo" 2>/dev/null || continue
+      if [ "${WIDTH:-0}" -ge 640 ] && [ "${HEIGHT:-0}" -ge 400 ]; then
+        printf '%s %s %s %s\n' "$X" "$Y" "$WIDTH" "$HEIGHT"
+        printf '%s %s %s %s\n' "$X" "$Y" "$WIDTH" "$HEIGHT" > "$OUTDIR/window-geom.txt" 2>/dev/null || true
+        return 0
+      fi
+    done
+  done
+  return 0
+}
+
+# Capture the root window of the Xvfb display (QEMU SDL GL window), crop to the
+# QEMU window and convert XWD to binary PPM. QEMU's own screendump has no surface
+# on virtio-vga-gl.
 shoot() {
-  local out="$1" tmp="$OUTDIR/screen.tmp.xwd"
+  local out="$1" tmp="$OUTDIR/screen.tmp.xwd" geom=""
   rm -f "$tmp"
   if ! xwd -display "$DISPLAY" -root -silent -out "$tmp" 2>>"$OUTDIR/capture.log"; then
     echo "$(date -u +%T) xwd failed for $out" >>"$OUTDIR/capture.log"
     return 1
   fi
-  if ! python3 - "$tmp" "$out" <<'PY' 2>>"$OUTDIR/capture.log"
+  geom="$(get_geom || true)"
+  if ! python3 - "$tmp" "$out" $geom <<'PY' 2>>"$OUTDIR/capture.log"
 import struct, sys
 xwd, ppm = sys.argv[1], sys.argv[2]
 d = open(xwd, 'rb').read()
@@ -70,6 +110,13 @@ if width == 0 or height == 0 or bpp not in (16, 24, 32) or len(d) < off + bytes_
     raise SystemExit(f'bad xwd geometry {width}x{height} bpp={bpp} len={len(d)}')
 endian = 'little' if byte_order == 0 else 'big'
 bpp_bytes = bpp // 8
+cx, cy, cw, ch = 0, 0, width, height
+if len(sys.argv) >= 7:
+    cx, cy, cw, ch = (int(v) for v in sys.argv[3:7])
+cx = max(0, min(cx, width - 1))
+cy = max(0, min(cy, height - 1))
+cw = max(1, min(cw, width - cx))
+ch = max(1, min(ch, height - cy))
 
 def to8(v, mask):
     if not mask:
@@ -79,16 +126,17 @@ def to8(v, mask):
     return ((v & mask) >> shift) * 255 // maxv
 
 rows = []
-for y in range(height):
+for y in range(cy, cy + ch):
     row = d[off + y * bytes_per_line: off + y * bytes_per_line + width * bpp_bytes]
     out = bytearray()
-    for i in range(0, len(row), bpp_bytes):
+    for x in range(cx, cx + cw):
+        i = x * bpp_bytes
         v = int.from_bytes(row[i:i + bpp_bytes], endian)
         out += bytes((to8(v, red_mask), to8(v, green_mask), to8(v, blue_mask)))
     rows.append(bytes(out))
 pix = b''.join(rows)
 with open(ppm, 'wb') as f:
-    f.write(f'P6\n{width} {height}\n255\n'.encode() + pix)
+    f.write(f'P6\n{cw} {ch}\n255\n'.encode() + pix)
 PY
   then
     echo "$(date -u +%T) xwd conversion failed for $out" >>"$OUTDIR/capture.log"
@@ -111,7 +159,7 @@ if [ -z "${DISPLAY:-}" ]; then
     if [ ! -e "/tmp/.X11-unix/X$n" ] && [ ! -e "/tmp/.X$n-lock" ]; then XNUM="$n"; break; fi
   done
   [ -n "$XNUM" ] || { echo "[qemu-a17] ERROR: no free Xvfb display" >&2; exit 2; }
-  Xvfb ":$XNUM" -screen 0 "${RES}x24" -nolisten tcp -ac +extension GLX >"$OUTDIR/xvfb.log" 2>&1 &
+  Xvfb ":$XNUM" -screen 0 "${XVFB_RES}x24" -nolisten tcp -ac +extension GLX >"$OUTDIR/xvfb.log" 2>&1 &
   XVFB_PID=$!
   export DISPLAY=":$XNUM"
   sleep 1
@@ -129,18 +177,26 @@ export LLVM_LIB_DIR="${LLVM_LIB_DIR:-/usr/lib/x86_64-linux-gnu}"
 
 cleanup() {
   [ -n "${QPID:-}" ] && kill "$QPID" 2>/dev/null
+  [ -n "${DRIVE_PID:-}" ] && kill "$DRIVE_PID" 2>/dev/null
+  [ -n "${SELECT_PID:-}" ] && kill "$SELECT_PID" 2>/dev/null
   [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null
 }
 trap cleanup EXIT
 
+if [ "$ENABLE_ADB_AUTOMATION" = "1" ]; then
+  NETARGS=(-nic "user,model=e1000,hostfwd=tcp:127.0.0.1:${ADB_PORT}-:5555")
+else
+  NETARGS=(-nic none)
+fi
 QCOMMON=(-M q35,vmport=off -cpu max -smp "$CPUS" -m "$MEM"
   -display sdl,gl=on -device "virtio-vga-gl,xres=${RES%x*},yres=${RES#*x}"
   -global ICH9-LPC.disable_s3=1 -global ICH9-LPC.disable_s4=1
-  -nic none -name "ZineROM PC Ultra Stable")
+  "${NETARGS[@]}" -name "ZineROM PC Ultra Stable")
 
 if [ "$MODE" = direct ]; then
   [ -f "$KERNEL" ] && [ -f "$INITRD" ] || { echo "MODE=direct needs KERNEL and INITRD ($KERNEL)"; exit 2; }
   APPEND="androidboot.hardware=pc androidboot.selinux=permissive firmware_class.path=/vendor/firmware console=tty0 loglevel=7 printk.devkmsg=on pc.src=lineage pc.live=1 pc.id=live 8250.nr_uarts=4 console=ttyS0,115200"
+  [ "$ENABLE_ADB_AUTOMATION" = "1" ] && APPEND="$APPEND androidboot.pc.adb=1"
   "$QEMU" "${QARGS[@]}" "${QCOMMON[@]}" \
     -kernel "$KERNEL" -initrd "$INITRD" -append "$APPEND" \
     -drive "file=$ISO,media=cdrom,readonly=on,if=none,id=cd0" -device ide-cd,drive=cd0 \
@@ -158,24 +214,105 @@ else
     -no-reboot >"$OUTDIR/qemu.log" 2>&1 &
 fi
 QPID=$!
-echo "[qemu-a17] mode=$MODE qemu pid=$QPID display=$DISPLAY graphics=virtio-vga-gl cpus=$CPUS mem=$MEM"
+echo "[qemu-a17] mode=$MODE qemu pid=$QPID display=$DISPLAY graphics=virtio-vga-gl cpus=$CPUS mem=$MEM adb_automation=$ENABLE_ADB_AUTOMATION"
 
-t=0; n=0
+DRIVE_PID=""
+SELECT_PID=""
+if [ "$ENABLE_ADB_AUTOMATION" = "1" ]; then
+  if [ "$MODE" = uefi ]; then
+    python3 - "$OUTDIR/serial.log" "$OUTDIR/monitor.sock" <<'PY' >"$OUTDIR/grub-select.log" 2>&1 &
+import os, socket, sys, time
+serial, mon = sys.argv[1], sys.argv[2]
+def log(m): print(time.strftime('%H:%M:%S'), m, flush=True)
+deadline = time.time() + 120
+seen = False
+while time.time() < deadline:
+    try:
+        d = open(serial, 'rb').read().decode('latin1', 'replace')
+    except OSError:
+        d = ''
+    if 'highlighted entry will be executed automatically' in d or 'keys to select which entry' in d:
+        seen = True
+        break
+    time.sleep(0.1)
+if not seen:
+    log('GRUB menu text not found in serial log')
+    sys.exit(1)
+log('GRUB menu seen; selecting Diagnostics -> ADB over the network')
+while not os.path.exists(mon) and time.time() < deadline:
+    time.sleep(0.1)
+def send(cmd):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(5)
+    s.connect(mon)
+    try:
+        s.recv(65536)
+    except OSError:
+        pass
+    s.sendall((cmd + '\n').encode())
+    time.sleep(0.2)
+    try:
+        s.recv(65536)
+    except OSError:
+        pass
+    s.close()
+for _ in range(5):
+    send('sendkey down')
+    time.sleep(0.25)
+send('sendkey ret')
+time.sleep(1.5)
+send('sendkey down')
+time.sleep(0.4)
+send('sendkey ret')
+time.sleep(1)
+d = open(serial, 'rb').read().decode('latin1', 'replace')
+log('ADB entry selected: %s' % ('ADB over the network' in d))
+PY
+    SELECT_PID=$!
+  fi
+  DRIVE_MAX_WAIT="${DRIVE_MAX_WAIT:-$((QTIME > 700 ? QTIME - 100 : QTIME))}"
+  ( ADB_SERIAL="127.0.0.1:${ADB_PORT}" OUTDIR="$OUTDIR" DISPLAY="$DISPLAY" RES="$RES" \
+      MONITOR_SOCK="$OUTDIR/monitor.sock" DRIVE_MAX_WAIT="$DRIVE_MAX_WAIT" ADB="$ADB" \
+      python3 "$ROOT/scripts/qemu-desktop-drive.py" >"$OUTDIR/automation-driver.out" 2>&1
+    echo "$?" > "$OUTDIR/automation.done" ) &
+  DRIVE_PID=$!
+fi
+
+t=0; n=0; last_shot=0
 while [ "$t" -lt "$QTIME" ]; do
-  sleep "$SHOT_EVERY" & SP=$!
+  sleep 5 & SP=$!
   wait "$SP" 2>/dev/null
-  t=$((t + SHOT_EVERY))
+  t=$((t + 5))
   if ! kill -0 "$QPID" 2>/dev/null; then echo "[qemu-a17] qemu exited at t=${t}s"; break; fi
+  if [ "$SHOT_EVERY" -gt 0 ] && [ $((t - last_shot)) -ge "$SHOT_EVERY" ]; then
+    last_shot=$t
+    n=$((n + 1))
+    shot="$OUTDIR/screen-$(printf '%03d' "$n").ppm"
+    if shoot "$shot"; then
+      echo "[qemu-a17] capture $shot ok ($(stat -c %s "$shot" 2>/dev/null || echo 0) bytes)"
+    else
+      echo "[qemu-a17] capture $shot FAILED" >>"$OUTDIR/capture.log"
+    fi
+    sbytes=$(stat -c %s "$OUTDIR/serial.log" 2>/dev/null || echo 0)
+    echo "[qemu-a17] t=${t}s shots=$n serial_bytes=$sbytes"
+  fi
+  if [ "$ENABLE_ADB_AUTOMATION" = "1" ] && [ -f "$OUTDIR/automation.done" ]; then
+    echo "[qemu-a17] automation finished at t=${t}s"
+    break
+  fi
+done
+
+# Capture the final desktop frame after the automation finishes.
+if kill -0 "$QPID" 2>/dev/null && [ "$ENABLE_ADB_AUTOMATION" = "1" ]; then
+  sleep 1
   n=$((n + 1))
   shot="$OUTDIR/screen-$(printf '%03d' "$n").ppm"
   if shoot "$shot"; then
-    echo "[qemu-a17] capture $shot ok ($(stat -c %s "$shot" 2>/dev/null || echo 0) bytes)"
+    echo "[qemu-a17] final capture $shot ok"
   else
-    echo "[qemu-a17] capture $shot FAILED" >>"$OUTDIR/capture.log"
+    echo "$(date -u +%T) final capture failed" >>"$OUTDIR/capture.log"
   fi
-  sbytes=$(stat -c %s "$OUTDIR/serial.log" 2>/dev/null || echo 0)
-  echo "[qemu-a17] t=${t}s shots=$n serial_bytes=$sbytes"
-done
+fi
 
 # Copy the low 1.25 GiB of guest RAM while QEMU is still alive. With the 4 GiB
 # guest used here this contains the Android logcat ring and system_server ANR
@@ -201,6 +338,8 @@ PY
 fi
 
 kill "$QPID" 2>/dev/null; sleep 1; kill -9 "$QPID" 2>/dev/null
+[ -n "${DRIVE_PID:-}" ] && kill "$DRIVE_PID" 2>/dev/null
+[ -n "${SELECT_PID:-}" ] && kill "$SELECT_PID" 2>/dev/null
 [ -n "$XVFB_PID" ] && { kill "$XVFB_PID" 2>/dev/null; XVFB_PID=""; }
 
 python3 - "$OUTDIR" "$MODE" <<'PY'
@@ -315,6 +454,22 @@ if shots:
 else:
     lines.append('latest_frame: none (no screenshots captured)')
 
+ds = {}
+ds_path = os.path.join(outdir, 'desktop-state.txt')
+if os.path.exists(ds_path):
+    for line in open(ds_path, errors='replace'):
+        if '=' in line:
+            k, v = line.rstrip('\n').split('=', 1)
+            ds[k] = v
+launcher_verified = ds.get('verified') == '1' and ds.get('launcher_verified') == '1'
+lines.append('desktop_state: ' + ' '.join(f'{k}={ds.get(k, "")}' for k in (
+    'adb_authorized', 'boot_completed', 'wizard_pages_clicked', 'launcher_activity',
+    'device_provisioned', 'user_setup_complete_user10', 'settings_opened',
+    'settings_activity', 'launcher_after_home', 'launcher_verified', 'verified', 'reason',
+    'auth_method', 'auth_clicks_tried')))
+if not ds:
+    lines.append('desktop_state: missing (automation did not write desktop-state.txt)')
+
 panic = 'Kernel panic' in serial or 'Attempted to kill init' in serial
 watchdog = watchdog_actual
 blocked_display = counts['displaymanager_blocked'] > 0 or counts['boot_display_call'] > 0
@@ -322,16 +477,20 @@ if panic:
     status = 'FAIL-KERNEL-PANIC'
 elif watchdog:
     status = 'FAIL-DISPLAY-WATCHDOG'
+elif launcher_verified and desktop_like:
+    status = 'ANDROID-LAUNCHER-VERIFIED'
+elif launcher_verified and not desktop_like:
+    status = 'LAUNCHER-VERIFIED-WEAK-FRAME'
 elif desktop_like:
-    status = 'ANDROID-DESKTOP-SIGNAL'
+    status = 'DESKTOP-UNVERIFIED'
 elif not shots:
     status = 'INCONCLUSIVE'
-elif counts['surfaceflinger_bootanim'] > 0 or not desktop_like:
+elif counts['surfaceflinger_bootanim'] > 0:
     status = 'BOOT-ANIMATION-ONLY'
 else:
     status = 'INCONCLUSIVE'
-ok = status == 'ANDROID-DESKTOP-SIGNAL'
-lines.append(f'result: {status} (desktop-like frame={desktop_like}, panic={panic}, watchdog_or_display_block={watchdog or blocked_display})')
+ok = status == 'ANDROID-LAUNCHER-VERIFIED'
+lines.append(f'result: {status} (launcher_verified={launcher_verified}, desktop-like frame={desktop_like}, panic={panic}, watchdog_or_display_block={watchdog or blocked_display})')
 txt = '\n'.join(lines) + '\n'
 open(os.path.join(outdir, 'result.txt'), 'w').write(txt)
 print(txt)
