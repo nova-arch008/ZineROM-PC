@@ -252,6 +252,8 @@ def authorize(deadline):
             next_connect_log = time.time() + 30
         if st == "device":
             STATE["adb_authorized"] = 1
+            if not STATE["auth_method"]:
+                STATE["auth_method"] = "keyboard-or-ui"
             write_state()
             log("ADB authorized")
             return True
@@ -425,6 +427,23 @@ def handle_system_dialogs():
     return False
 
 
+def dismiss_usb_debugging():
+    """Close the Allow USB debugging? activity after ADB is authorized."""
+    for attempt in range(2):
+        sh("uiautomator dump /data/local/tmp/ui.xml", timeout=60)
+        r = adb("exec-out", "cat", "/data/local/tmp/ui.xml", timeout=30)
+        if r.stdout and "<hierarchy" in r.stdout:
+            nodes = parse_ui(r.stdout)
+            if click_label(nodes, ("allow", "cancel", "ok")):
+                time.sleep(2)
+                return True
+        time.sleep(1)
+    log("USB debugging dialog: no button found; sending BACK")
+    sh("input keyevent 4", timeout=20)
+    time.sleep(2)
+    return True
+
+
 def choose_target(nodes):
     clickable = [n for n in nodes if n["clickable"] and n["enabled"] and n["bounds"]]
     labels = []
@@ -594,10 +613,16 @@ def main():
     log("animations disabled for TCG diagnostic")
 
     act = ""
+    usb_dismissals = 0
     while time.time() < deadline:
         if handle_system_dialogs():
             continue
         act = current_activity()
+        if act and "UsbDebuggingActivity" in act and usb_dismissals < 6:
+            usb_dismissals += 1
+            log("USB debugging approval dialog is still open; dismissing (try %d)" % usb_dismissals)
+            dismiss_usb_debugging()
+            continue
         bc = sh("getprop sys.boot_completed", timeout=15).stdout.strip()
         if STATE["boot_completed"] != bc:
             STATE["boot_completed"] = bc
