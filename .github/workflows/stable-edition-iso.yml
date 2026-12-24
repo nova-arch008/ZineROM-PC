@@ -11,6 +11,8 @@ on:
       - 'scripts/validate-iso-stable.sh'
       - 'scripts/test-stable-static.sh'
       - 'scripts/test-qemu-a17.sh'
+      - 'scripts/qemu-desktop-drive.py'
+      - 'scripts/xwd2png.py'
       - '.github/workflows/stable-edition-iso.yml'
   workflow_dispatch:
 
@@ -32,7 +34,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorriso erofs-utils qemu-system-x86 qemu-utils ovmf curl python3 unzip \
-            qemu-system-modules-opengl qemu-system-gui xvfb xauth x11-xkb-utils x11-apps libgl1-mesa-dri libegl1 libgbm1 libgl1 mesa-utils
+            qemu-system-modules-opengl qemu-system-gui xvfb xauth x11-xkb-utils x11-apps xdotool x11-utils adb libgl1-mesa-dri libegl1 libgbm1 libgl1 mesa-utils
           xorriso -version | head -1
           fsck.erofs --version | head -1
           qemu-system-x86_64 --version | head -1
@@ -84,6 +86,8 @@ jobs:
           CPUS: '2'
           MEM: '4096'
           OUTDIR: out/qemu-stable
+          ENABLE_ADB_AUTOMATION: '1'
+          ADB_PORT: '15555'
         run: |
           set -euo pipefail
           sudo chmod 644 /usr/share/OVMF/OVMF_VARS_4M.fd || true
@@ -114,6 +118,18 @@ jobs:
             out/qemu-stable/qemu.log
             out/qemu-stable/xvfb.log
             out/qemu-stable/capture.log
+            out/qemu-stable/automation.log
+            out/qemu-stable/automation-driver.out
+            out/qemu-stable/desktop-state.txt
+            out/qemu-stable/activity-current.txt
+            out/qemu-stable/window-geom.txt
+            out/qemu-stable/grub-select.log
+            out/qemu-stable/adb-auth.png
+            out/qemu-stable/adb-launcher.png
+            out/qemu-stable/adb-launcher-home.png
+            out/qemu-stable/adb-settings.png
+            out/qemu-stable/adb-last.png
+            out/qemu-stable/automation-ui-*.xml
           if-no-files-found: warn
           retention-days: 14
 
