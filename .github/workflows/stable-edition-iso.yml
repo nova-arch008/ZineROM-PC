@@ -83,8 +83,8 @@ jobs:
         env:
           QTIME: '1800'
           SHOT_EVERY: '60'
-          CPUS: '2'
-          MEM: '4096'
+          CPUS: '4'
+          MEM: '6144'
           OUTDIR: out/qemu-stable
           ENABLE_ADB_AUTOMATION: '1'
           ADB_PORT: '15555'

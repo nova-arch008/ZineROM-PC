@@ -105,10 +105,18 @@ def sh(cmd, timeout=30):
 def adb_state():
     r = run([ADB, "-s", SERIAL, "get-state"], timeout=15)
     out = r.stdout.strip()
-    if out:
-        return out
-    err = r.stderr.strip()
-    return err.splitlines()[-1] if err else ""
+    txt = (out + "\n" + r.stderr).lower()
+    # On an unauthorized device adb get-state prints "error: device unauthorized."
+    # plus a multi-line hint to stderr; the old code kept only the last line.
+    if "unauthorized" in txt:
+        return "unauthorized"
+    if "offline" in txt:
+        return "offline"
+    if out == "device":
+        return "device"
+    if "not found" in txt or "no devices" in txt:
+        return "none"
+    return out or (r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "")
 
 
 def adb_connect():
@@ -199,7 +207,11 @@ def save_xwd_png(name):
         return
     conv = os.path.join(ROOT, "scripts", "xwd2png.py")
     if os.path.exists(conv):
-        c = run([sys.executable, conv, xwd, png])
+        cmd = [sys.executable, conv, xwd, png]
+        geom = get_geom()
+        if geom:
+            cmd += [str(v) for v in geom]
+        c = run(cmd, timeout=30)
         if c.returncode == 0:
             try:
                 os.remove(xwd)
@@ -216,14 +228,22 @@ AUTH_CLICKS = [
 ]
 
 
+KEY_TRIES = [
+    ("ret",), ("tab", "ret"), ("shift-tab", "ret"),
+    ("tab", "tab", "ret"), ("shift-tab", "shift-tab", "ret"),
+    ("right", "ret"), ("left", "ret"), ("down", "ret"), ("up", "ret"),
+    ("tab", "tab", "tab", "ret"),
+]
+
+
 def authorize(deadline):
     run([ADB, "start-server"], timeout=60)
     log("waiting for ADB at %s (boot may take several minutes under TCG)" % SERIAL)
-    auth_clicked = set()
-    key_tries = [("ret", 2.0), ("tab", 0.6), ("ret", 2.0), ("tab", 0.6), ("ret", 2.0)]
-    key_idx = 0
     saved_shot = False
     next_connect_log = 0
+    key_idx = 0
+    click_idx = 0
+    passes = 0
     while time.time() < deadline:
         adb_connect()
         st = adb_state()
@@ -238,54 +258,51 @@ def authorize(deadline):
         if st == "unauthorized":
             if not saved_shot:
                 save_xwd_png("adb-auth")
-                log("ADB is unauthorized: saving adb-auth.png and trying to approve on screen")
+                log("ADB is unauthorized: saved adb-auth.png; approving on screen")
                 saved_shot = True
-            # Keyboard first (AlertDialog default button is often reachable with Return).
-            if key_idx < len(key_tries):
-                key, wait = key_tries[key_idx]
+            if key_idx < len(KEY_TRIES):
+                seq = KEY_TRIES[key_idx]
                 key_idx += 1
-                if sendkey(key):
-                    time.sleep(wait)
-                    if adb_state() == "device":
-                        STATE["auth_method"] = "keyboard:" + key
-                        write_state()
-                        log("ADB approved by keyboard (%s)" % key)
-                        return True
-                    continue
-                # No monitor socket: fall through to clicks.
-                key_idx = len(key_tries)
-            # Click candidate points on the standard Android "Allow USB debugging?" dialog.
-            while key_idx >= len(key_tries):
-                pending = [p for p in AUTH_CLICKS if p not in auth_clicked]
-                if not pending:
-                    break
-                gx, gy = pending[0]
+                log("auth keyboard try %s" % "+".join(seq))
+                for key in seq:
+                    sendkey(key)
+                    time.sleep(0.5)
+                time.sleep(1.5)
+                if adb_state() == "device":
+                    STATE["auth_method"] = "keyboard:" + "+".join(seq)
+                    write_state()
+                    log("ADB approved by keyboard (%s)" % "+".join(seq))
+                    return True
+                adb_disconnect()
+                time.sleep(0.2)
+            elif click_idx < len(AUTH_CLICKS):
+                gx, gy = AUTH_CLICKS[click_idx]
+                click_idx += 1
                 if get_geom() is None:
-                    time.sleep(2)
-                    get_geom()
-                    continue
-                auth_clicked.add((gx, gy))
-                STATE["auth_clicks_tried"] = len(auth_clicked)
+                    time.sleep(1)
+                STATE["auth_clicks_tried"] = click_idx
                 write_state()
                 xclick(gx, gy)
                 time.sleep(1.5)
-                if adb_state() == "device":
-                    STATE["auth_method"] = "click:%d,%d" % (gx, gy)
-                    write_state()
-                    log("ADB approved by click at %d,%d" % (gx, gy))
-                    return True
-                # If the click dismissed the dialog (Cancel), reconnect to show it again.
                 adb_disconnect()
-                time.sleep(0.4)
-                adb_connect()
-                time.sleep(1.5)
+                time.sleep(0.2)
                 if adb_state() == "device":
                     STATE["auth_method"] = "click:%d,%d" % (gx, gy)
                     write_state()
                     log("ADB approved by click at %d,%d" % (gx, gy))
                     return True
-                break
-            time.sleep(1.0)
+            else:
+                passes += 1
+                if passes == 1:
+                    log("auth attempts exhausted one pass; retrying with screenshots")
+                    save_xwd_png("adb-auth-2")
+                if passes >= 4:
+                    log("auth still unauthorized after %d passes; waiting" % passes)
+                    time.sleep(15)
+                    passes = 0
+                key_idx = 0
+                click_idx = 0
+            time.sleep(0.3)
         else:
             time.sleep(5)
     log("ADB authorization failed within timeout (state=%r)" % adb_state())
@@ -369,6 +386,43 @@ def parse_ui(xml):
 def node_center(node):
     b = node["bounds"]
     return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+
+
+def click_label(nodes, names):
+    clickable = [n for n in nodes if n["clickable"] and n["enabled"] and n["bounds"]]
+    for name in names:
+        for n in clickable:
+            lab = n["label"].strip().rstrip(".").lower()
+            if lab == name:
+                x, y = node_center(n)
+                log("tap dialog button %r at (%d,%d)" % (n["label"], x, y))
+                sh("input tap %d %d" % (x, y), timeout=20)
+                return True
+    return False
+
+
+def handle_system_dialogs():
+    """Dismiss System UI ANR dialogs (slow TCG emulation) if present."""
+    sh("uiautomator dump /data/local/tmp/ui.xml", timeout=60)
+    r = adb("exec-out", "cat", "/data/local/tmp/ui.xml", timeout=30)
+    xml = r.stdout
+    if not xml or "<hierarchy" not in xml:
+        return False
+    nodes = parse_ui(xml)
+    low = " ".join(n["label"] for n in nodes if n["label"]).lower()
+    keys = ("isn't responding", "is not responding", "keeps stopping", "has stopped")
+    if not any(k in low for k in keys):
+        return False
+    if "responding" in low:
+        names = ["wait", "close app", "ok"]
+    elif "stopping" in low or "has stopped" in low:
+        names = ["close app", "ok"]
+    else:
+        names = ["ok", "wait"]
+    if click_label(nodes, names):
+        time.sleep(2)
+        return True
+    return False
 
 
 def choose_target(nodes):
@@ -465,6 +519,12 @@ def drive_wizard(deadline):
             continue
         nodes = parse_ui(xml)
         texts = " ".join(n["label"] for n in nodes if n["label"])
+        low_texts = texts.lower()
+        if ("isn't responding" in low_texts or "is not responding" in low_texts or
+                "keeps stopping" in low_texts or "has stopped" in low_texts):
+            if click_label(nodes, ("wait", "close app", "ok")):
+                time.sleep(3)
+                continue
         title = texts[:600].replace("\n", " ")
         step = re.search(r"Step\s+\d+\s+of\s+\d+", texts)
         log("ui[%d]: %s | title: %s" % (i, step.group(0) if step else "no-step-label", title))
@@ -529,9 +589,14 @@ def main():
     log("adb shell wm size: " + sh("wm size").stdout.strip())
     STATE["boot_completed"] = sh("getprop sys.boot_completed").stdout.strip()
     write_state()
+    for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh("settings put global %s 0" % key, timeout=20)
+    log("animations disabled for TCG diagnostic")
 
     act = ""
     while time.time() < deadline:
+        if handle_system_dialogs():
+            continue
         act = current_activity()
         bc = sh("getprop sys.boot_completed", timeout=15).stdout.strip()
         if STATE["boot_completed"] != bc:
@@ -548,10 +613,21 @@ def main():
         drive_wizard(deadline)
     elif act and "launcher" in act.lower():
         log("launcher already in the foreground")
+        prov = settings_get("global", "device_provisioned")
+        if prov != "1":
+            log("launcher foreground but device_provisioned=%r; opening upstream PC Setup Wizard" % prov)
+            r = sh("am start -n org.lineageos.setupwizard/org.lineageos.setupwizard.pc.PcSetupActivity", timeout=30)
+            log("am start wizard: %s %s" % (r.stdout.strip(), r.stderr.strip()))
+            time.sleep(5)
+            act2 = current_activity()
+            log("activity after starting setup wizard: %s" % act2)
+            if act2 and "setupwizard" in act2:
+                drive_wizard(deadline)
     else:
         log("setup wizard/launcher not observed; activity=%s" % act)
 
     for _ in range(10):
+        handle_system_dialogs()
         act = current_activity(save=True)
         if act and "launcher" in act.lower() and "setupwizard" not in act.lower():
             break
