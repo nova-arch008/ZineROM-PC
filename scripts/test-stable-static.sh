@@ -81,6 +81,17 @@ check "Power HAL init present" '[ -f "$SYS_ROOT/system/vendor/etc/init/power-pc.
 check "audio HAL script present" '[ -x "$SYS_ROOT/system/vendor/bin/pc-audio.sh" ]'
 check "Wi-Fi / network control script present" '[ -x "$SYS_ROOT/system/system_ext/bin/pc-netctl.sh" ]'
 
+# --- QEMU diagnostic harness must use the upstream-compatible 3D path --------
+QF="$ROOT/scripts/test-qemu-a17.sh"
+WF="$ROOT/.github/workflows/stable-edition-iso.yml"
+check "QEMU test uses virtio-vga-gl (upstream QEMU 3D path)" 'grep -q "virtio-vga-gl" "$QF" && ! grep -q -- "-vga std" "$QF"'
+check "QEMU test uses SDL OpenGL display and software GL host" 'grep -q -- "-display sdl,gl=on" "$QF" && grep -q "LIBGL_ALWAYS_SOFTWARE" "$QF"'
+check "QEMU test disables S3/S4 for virtio-gpu like upstream run_vm.sh" 'grep -q "disable_s3=1" "$QF" && grep -q "disable_s4=1" "$QF"'
+check "QEMU test detects Watchdog and blocked DisplayManagerService" 'grep -q "WATCHDOG KILLING SYSTEM PROCESS" "$QF" && grep -q "DisplayManagerService.onBootPhase" "$QF"'
+check "QEMU test requires a desktop-like frame, not only boot animation" 'grep -q "ANDROID-DESKTOP-SIGNAL" "$QF" && grep -q "BOOT-ANIMATION-ONLY" "$QF" && grep -q "desktop_like" "$QF"'
+check "CI installs QEMU OpenGL/GUI modules, Xvfb and Mesa for virtio-vga-gl" 'grep -q "qemu-system-modules-opengl" "$WF" && grep -q "qemu-system-gui" "$WF" && grep -q "xvfb" "$WF" && grep -q "libgl1-mesa-dri" "$WF"'
+check "CI does not swallow QEMU diagnostic failures" '! grep -q "test-qemu-a17.sh.*|| true" "$WF"'
+
 echo
 echo "Static audit result: $PASS passed, $FAIL failed"
 echo "NOTE: static evidence only; no hardware driver, desktop, reboot, shutdown or installation was tested on the laptop."

@@ -28,13 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install tools (xorriso, erofs-utils, qemu, ovmf)
+      - name: Install tools (xorriso, erofs-utils, qemu, ovmf, Xvfb + Mesa)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorriso erofs-utils qemu-system-x86 qemu-utils ovmf curl python3 unzip
+          sudo apt-get install -y --no-install-recommends xorriso erofs-utils qemu-system-x86 qemu-utils ovmf curl python3 unzip \
+            qemu-system-modules-opengl qemu-system-gui xvfb xauth x11-xkb-utils libgl1-mesa-dri libegl1 libgbm1 libgl1 mesa-utils
           xorriso -version | head -1
           fsck.erofs --version | head -1
           qemu-system-x86_64 --version | head -1
+          xvfb-run --help >/dev/null 2>&1 || true
 
       - name: Cache pinned base ISO
         uses: actions/cache@v4
@@ -75,16 +77,18 @@ jobs:
           SYS_ROOT: ${{ github.workspace }}/work/sysroot
         run: bash scripts/test-stable-static.sh
 
-      - name: QEMU UEFI boot test (TCG, 15 min, level D/E diagnostic, advisory)
+      - name: QEMU UEFI boot test (TCG + virtio-vga-gl on Xvfb, desktop required)
         env:
-          QTIME: '900'
+          QTIME: '1800'
           SHOT_EVERY: '60'
+          CPUS: '2'
+          MEM: '4096'
           OUTDIR: out/qemu-stable
         run: |
           set -euo pipefail
           sudo chmod 644 /usr/share/OVMF/OVMF_VARS_4M.fd || true
-          bash scripts/test-qemu-a17.sh out/ZineROM-PC-UltraStable-x86_64.iso || true
-          cat out/qemu-stable/result.txt || true
+          bash scripts/test-qemu-a17.sh out/ZineROM-PC-UltraStable-x86_64.iso
+          cat out/qemu-stable/result.txt
 
       - name: Upload Ultra Stable ISO artifact
         uses: actions/upload-artifact@v4
