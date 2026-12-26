@@ -122,6 +122,7 @@ jobs:
             out/qemu-stable/automation-driver.out
             out/qemu-stable/desktop-state.txt
             out/qemu-stable/activity-current.txt
+            out/qemu-stable/settings-window.txt
             out/qemu-stable/window-geom.txt
             out/qemu-stable/grub-select.log
             out/qemu-stable/adb-auth.png

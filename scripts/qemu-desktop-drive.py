@@ -260,6 +260,7 @@ def authorize(deadline):
         xclick(gx, gy)
         time.sleep(1.5)
         if adb_state() == "device":
+            STATE["adb_authorized"] = 1
             STATE["auth_method"] = "click:%d,%d" % (gx, gy)
             write_state()
             log("ADB approved by click at %d,%d" % (gx, gy))
@@ -276,6 +277,7 @@ def authorize(deadline):
             time.sleep(0.8)
         time.sleep(2.0)
         if adb_state() == "device":
+            STATE["adb_authorized"] = 1
             STATE["auth_method"] = "keyboard:" + "+".join(seq)
             write_state()
             log("ADB approved by keyboard (%s)" % "+".join(seq))
@@ -700,18 +702,39 @@ def main():
     screencap("adb-launcher.png")
 
     log("opening Settings to check that the desktop runs an app")
-    sh("am start -a android.settings.SETTINGS", timeout=30)
+    r = sh("am start -a android.settings.SETTINGS", timeout=30)
+    log("am start settings: %s %s" % (r.stdout.strip(), r.stderr.strip()))
     t0 = time.time()
     sact = ""
-    while time.time() - t0 < 40:
+    settings_seen = False
+    while time.time() - t0 < 45:
         time.sleep(4)
-        sact = current_activity()
-        if sact and "com.android.settings/" in sact:
+        # The PC Settings app opens in its own desktop window; the launcher
+        # activity can stay topResumed, so check Settings windows/activities
+        # instead of only the foreground activity name.
+        win = sh("dumpsys window windows | grep -i 'com.android.settings' | head -n 5", timeout=20).stdout.strip()
+        actg = sh("dumpsys activity activities | grep -i 'com.android.settings' | head -n 5", timeout=20).stdout.strip()
+        if win or actg:
+            settings_seen = True
+            sact = (win.splitlines()[0] if win else actg.splitlines()[0]).strip()
+            try:
+                open(os.path.join(OUTDIR, "settings-window.txt"), "w").write(
+                    "--- windows ---\n" + win + "\n--- activities ---\n" + actg + "\n")
+            except OSError:
+                pass
             break
+    if not settings_seen:
+        xml, _ = dump_ui(90)
+        if xml:
+            nodes = parse_ui(xml)
+            ui_text = " ".join(n["label"] for n in nodes if n["label"]).lower()
+            if "search settings" in ui_text or "network & internet" in ui_text:
+                settings_seen = True
+                sact = "com.android.settings (ui dump)"
     STATE["settings_activity"] = sact
-    STATE["settings_opened"] = 1 if (sact and "com.android.settings/" in sact) else 0
+    STATE["settings_opened"] = 1 if settings_seen else 0
     write_state()
-    log("settings activity=%s" % sact)
+    log("settings opened=%s detail=%s" % (settings_seen, sact))
     screencap("adb-settings.png")
 
     log("returning home")
