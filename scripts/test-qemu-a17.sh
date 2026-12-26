@@ -46,7 +46,7 @@ QARGS=()
 
 mkdir -p "$OUTDIR"
 rm -f "$OUTDIR"/screen-*.ppm "$OUTDIR"/screen-*.xwd "$OUTDIR"/serial.log \
-  "$OUTDIR"/monitor.sock "$OUTDIR"/ovmf_vars.fd "$OUTDIR"/result.txt \
+  "$OUTDIR"/monitor.sock "$OUTDIR"/qmp.sock "$OUTDIR"/ovmf_vars.fd "$OUTDIR"/result.txt \
   "$OUTDIR"/latest.png "$OUTDIR"/guest-ram-low.bin "$OUTDIR"/ram-markers.txt \
   "$OUTDIR"/ram-context.txt "$OUTDIR"/qemu.log "$OUTDIR"/xvfb.log \
   "$OUTDIR"/capture.log "$OUTDIR"/automation.log "$OUTDIR"/automation.done \
@@ -192,10 +192,11 @@ QCOMMON=(-M q35,vmport=off -cpu max -smp "$CPUS" -m "$MEM"
   -display sdl,gl=on -device "virtio-vga-gl,xres=${RES%x*},yres=${RES#*x}"
   -global ICH9-LPC.disable_s3=1 -global ICH9-LPC.disable_s4=1
   "${NETARGS[@]}" -name "ZineROM PC Ultra Stable")
-# USB tablet gives an absolute pointer so xdotool click coordinates map
-# directly to guest coordinates when approving the ADB dialog on screen.
+# USB tablet gives an absolute pointer so click coordinates map directly to
+# guest coordinates, both over QMP and when approving the ADB dialog on screen.
 if [ "$ENABLE_ADB_AUTOMATION" = "1" ]; then
   QCOMMON+=(-device qemu-xhci,id=xhci -device usb-tablet,bus=xhci.0)
+  QCOMMON+=(-qmp "unix:$OUTDIR/qmp.sock,server=on,wait=off")
 fi
 
 if [ "$MODE" = direct ]; then
@@ -277,7 +278,7 @@ PY
   fi
   DRIVE_MAX_WAIT="${DRIVE_MAX_WAIT:-$((QTIME > 700 ? QTIME - 100 : QTIME))}"
   ( ADB_SERIAL="127.0.0.1:${ADB_PORT}" OUTDIR="$OUTDIR" DISPLAY="$DISPLAY" RES="$RES" \
-      MONITOR_SOCK="$OUTDIR/monitor.sock" DRIVE_MAX_WAIT="$DRIVE_MAX_WAIT" ADB="$ADB" \
+      MONITOR_SOCK="$OUTDIR/monitor.sock" QMP_SOCK="$OUTDIR/qmp.sock" DRIVE_MAX_WAIT="$DRIVE_MAX_WAIT" ADB="$ADB" \
       python3 "$ROOT/scripts/qemu-desktop-drive.py" >"$OUTDIR/automation-driver.out" 2>&1
     echo "$?" > "$OUTDIR/automation.done" ) &
   DRIVE_PID=$!
