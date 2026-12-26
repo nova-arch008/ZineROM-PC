@@ -192,6 +192,11 @@ QCOMMON=(-M q35,vmport=off -cpu max -smp "$CPUS" -m "$MEM"
   -display sdl,gl=on -device "virtio-vga-gl,xres=${RES%x*},yres=${RES#*x}"
   -global ICH9-LPC.disable_s3=1 -global ICH9-LPC.disable_s4=1
   "${NETARGS[@]}" -name "ZineROM PC Ultra Stable")
+# USB tablet gives an absolute pointer so xdotool click coordinates map
+# directly to guest coordinates when approving the ADB dialog on screen.
+if [ "$ENABLE_ADB_AUTOMATION" = "1" ]; then
+  QCOMMON+=(-device qemu-xhci,id=xhci -device usb-tablet,bus=xhci.0)
+fi
 
 if [ "$MODE" = direct ]; then
   [ -f "$KERNEL" ] && [ -f "$INITRD" ] || { echo "MODE=direct needs KERNEL and INITRD ($KERNEL)"; exit 2; }
