@@ -1,6 +1,6 @@
 # Known Issues and Limitations — Ultra Stable Edition
 
-Last updated: 2026-12-24 (branch `development/stable-edition`)
+Last updated: 2026-12-26 (branch `development/stable-edition`)
 
 ## Open blockers
 
@@ -17,26 +17,11 @@ Last updated: 2026-12-24 (branch `development/stable-edition`)
    Android 16 x86_64 PC ISO with the needed driver and installer stack was
    found. Android 17 CapivaOS was selected as the only complete maintained
    base. See `docs/STABLE_BASE_SELECTION.md`.
-5. **QEMU has no KVM in this environment.** TCG is slow. The old 900 s run
-   reached Android init and the boot animation, but not the desktop. Root
-   cause found 2026-12-24: under TCG, guest `llvmpipe` software rendering
-   blocks SurfaceFlinger in `Output::composeSurfaces`, which blocks
-   `DisplayManagerService.onBootPhase`, and Android Watchdog kills
-   `system_server` after 70 s in a loop. The harness now uses upstream
-   `virtio-vga-gl` + host GL on Xvfb and requires desktop evidence. Run
-   `51567859651` reached bootanim with no Watchdog block markers and no drmhwc
-   framebuffer error, but `screendump` returns `no surface` on GL scanouts and
-   the harness misread the static framework literal `WATCHDOG KILLING SYSTEM
-   PROCESS`. Commit `169df38` switches frame capture to Xvfb `xwd` and only
-   counts the dynamic Watchdog kill log. Run `51577767530` completed **success**:
-   30 screenshots, `bootanim` exited status 0 after 179.8 s, `BOOT_COMPLETED`
-   posted, and the final 1280x800 frame is the Android first-boot Setup Wizard
-   (Welcome / Choose your language, Step 1 of 10). Dynamic Watchdog kill log=0,
-   70 s block=0, `DisplayManagerService.onBootPhase`=0,
-   `Output::composeSurfaces`=0, `drmhwc` fb error=0. Launcher process pid 3246
-   is running, but the launcher UI is **not** in the foreground and usability
-   is not verified; desktop support is not claimed. QEMU is diagnostic only and
-   cannot verify laptop hardware.
+5. **QEMU has no KVM in this environment.** TCG is slow. The diagnostic harness
+   uses `virtio-vga-gl` + host GL on Xvfb. CI run `52009982275` reached the
+   Android launcher, opened Settings as a desktop window and returned home
+   with result `ANDROID-LAUNCHER-VERIFIED` and no Watchdog/display block.
+   QEMU is diagnostic only and cannot verify laptop hardware.
 6. **Upstream URL moves.** `lineageos-pc-latest.iso` changed several times on
    2026-12-23. The Stable pin is the 2026-12-23 09:27 build. If the URL moves
    again, exact rebuilds need an archived copy of that ISO.
@@ -50,24 +35,27 @@ Last updated: 2026-12-24 (branch `development/stable-edition`)
    key. Enroll `ENROLL_THIS_KEY_IN_MOKMANAGER.der` in MokManager or turn
    Secure Boot off.
 
-## QEMU test environment note (2026-12-24)
+## QEMU test environment notes (2026-12-26)
 
-- Old CI QEMU used `-vga std` (bochs-drm) in 2D and installed QEMU without
-  the OpenGL/GUI modules. Guest logcat showed renderer
-  `llvmpipe (LLVM 16.0.0, 256 bits)`, `drmhwc : could not create drm fb -22`
-  (bochs) or `-2` (`virtio-vga`), `minigbm: No render node: software buffers
-  on bochs-drm`, then 70 s Watchdog kills of `system_server`.
-- New harness uses `-device virtio-vga-gl` and `-display sdl,gl=on` under
-  Xvfb with Mesa llvmpipe on the host, and checks RAM markers and desktop
-  frames. It exits non-zero on Watchdog/display-block evidence or if only the
-  boot animation appears. A TCG pass is still not laptop evidence, and KVM is
-  not available on the runner.
+- The CI runner has no `/dev/kvm`; QEMU uses TCG with 4 vCPUs and 6 GB RAM.
+  Graphics use `-device virtio-vga-gl` and `-display sdl,gl=on` on Xvfb with
+  host Mesa llvmpipe.
 - `screendump` cannot read virtio-vga-gl GL scanouts (it returns `no surface`),
   so frames are captured from the Xvfb root window with `xwd` and converted to
   PPM. `WATCHDOG KILLING SYSTEM PROCESS` is also a static string in the loaded
   framework, so the harness only treats the dynamic
   `WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler` log or the 70 s block
   text as a real Watchdog kill.
+- ADB approval on the QEMU screen is fragile with window-focus-dependent
+  keyboard or xdotool input. The harness now adds a USB tablet and QMP socket
+  and clicks Allow through QMP absolute events, with xdotool/keyboard fallback.
+  This is test automation only and is not part of the installed OS.
+- Settings opens as its own freeform desktop window while the launcher activity
+  can stay topResumed; the check therefore looks for Settings windows/activity
+  records as well as the foreground activity.
+- `adb-launcher.png` in run `52009982275` was captured before the launcher
+  frame drew (mostly black bar); the launcher is visible in
+  `adb-launcher-home.png` and `latest.png`.
 
 ## Known limitations
 
@@ -97,12 +85,10 @@ Last updated: 2026-12-24 (branch `development/stable-edition`)
    if a maintained Android 16 PC port with installer, UEFI and driver stack is
    published.
 8. **No stable release before hardware testing.** A `stable-v*` tag may build
-   and publish only after CI passes, but the project should not label a release
-   "stable for the laptop" before levels D–J have real evidence.
+   and publish only after CI passes, but the project must not label a release
+   "stable for the laptop" before levels D–J have real hardware evidence.
 9. **Samsung One UI is cancelled and unsupported.** No Samsung binaries,
    framework, services or logos are included. No theme is called One UI.
-10. **QEMU reaches Setup Wizard, not launcher UI.** Run `51577767530`
-    completes the boot animation exit and shows the first-boot Setup Wizard
-    (language selection). Launcher process is running in the background, but
-    no test has completed the 10-step Setup Wizard or shown/used the launcher
-    desktop. Do not claim desktop support until that is verified on screen.
+10. **Desktop is verified only in QEMU.** Run `52009982275` shows the Android
+    launcher and Settings in QEMU. Laptop desktop, drivers, audio, Wi-Fi,
+    Bluetooth, touchpad, suspend, reboot and shutdown are still untested.
