@@ -1,58 +1,61 @@
 ZineROM PC Ultra Stable Edition - CI QEMU UEFI run (diagnostic, TCG, no KVM)
-Workflow run: 51577767530, job stable-edition, conclusion: success
-Commit: 169df380309746cb0443487761487d5f14fe40f6
-Evidence artifact: zinerom-ultrastable-evidence (52,226 bytes)
-ISO artifact: ZineROM-PC-UltraStable-x86_64 (2,542,047,470 bytes, includes .sha256)
+Workflow run: 52009982275, job stable-edition, conclusion: success
+Commit: 9bc12045f0fcb245c2427a7ae34df64c30bbb123
+Evidence artifact: zinerom-ultrastable-evidence (947,640 bytes)
+ISO artifact: ZineROM-PC-UltraStable-x86_64 (2,542,047,572 bytes, includes .sha256)
 CI release job: skipped (no stable-v tag; expected)
 
 Graphics path: -device virtio-vga-gl + -display sdl,gl=on on Xvfb, with
-Mesa llvmpipe on the host (LIBGL_ALWAYS_SOFTWARE=1). 2 TCG vCPUs, 4 GB RAM,
-1800 s. QEMU screendump has no surface on GL scanouts, so frames were captured
-from the Xvfb root window with xwd and converted to PPM.
+Mesa llvmpipe on the host (LIBGL_ALWAYS_SOFTWARE=1). 4 TCG vCPUs, 6 GB RAM,
+1800 s timeout (driver ~1700 s max). QEMU screendump has no surface on GL
+scanouts, so frames were captured from the Xvfb root window with xwd and
+converted to PPM.
 
 From out/qemu-stable/result.txt:
 mode=uefi
-screenshots=30 distinct_frames=30
+screenshots=7 distinct_frames=7
+  frame 0e58037f97: 1 shots (screen-001.ppm..screen-001.ppm)
+  frame 6189c1facd: 1 shots (screen-002.ppm..screen-002.ppm)
+  frame 72d6402ae4: 1 shots (screen-003.ppm..screen-003.ppm)
+  frame d4e96a65fd: 1 shots (screen-004.ppm..screen-004.ppm)
+  frame 82ae65b798: 1 shots (screen-005.ppm..screen-005.ppm)
+  frame 82e2157ec6: 1 shots (screen-006.ppm..screen-006.ppm)
+  frame 0698ed11dc: 1 shots (screen-007.ppm..screen-007.ppm)
+serial contains 'android': 2 hits
+serial contains 'ZineROM': 18 hits
+serial contains 'Booting': 2 hits
 guest_ram_low_bytes=1342177280
-guest_ram_markers=watchdog_kill=1 watchdog_blocked=0 displaymanager_blocked=0 boot_display_call=3 surfaceflinger_compose=0 surfaceflinger_bootanim=1 drmhwc_fb_error=0 boot_completed_marker=102 watchdog_kill_log=0
-latest_frame: 1280x800 nonblack_pixels=614199 nonblack_fraction=0.5998 distinct_colors=1377 desktop_like=True
-result: ANDROID-DESKTOP-SIGNAL (desktop-like frame=True, panic=False, watchdog_or_display_block=True)
+guest_ram_markers=watchdog_kill=0 watchdog_blocked=0 displaymanager_blocked=0 boot_display_call=0 surfaceflinger_compose=0 surfaceflinger_bootanim=0 drmhwc_fb_error=0 boot_completed_marker=1 watchdog_kill_log=0
+latest_frame: 1280x800 nonblack_pixels=1023688 nonblack_fraction=0.9997 distinct_colors=6441 desktop_like=True
+desktop_state: adb_authorized=1 boot_completed=1 wizard_pages_clicked=0 launcher_activity=com.android.launcher3/.uioverrides.QuickstepLauncher device_provisioned=1 user_setup_complete_user10=1 settings_opened=1 settings_activity=Window #8 Window{5f64a9c u10 Splash Screen com.android.settings}: launcher_after_home=1 launcher_verified=1 verified=1 reason=launcher_visible_and_settings_opened auth_method=click:856,514 auth_clicks_tried=17
+result: ANDROID-LAUNCHER-VERIFIED (launcher_verified=True, desktop-like frame=True, panic=False, watchdog_or_display_block=False)
 
-Interpretation of result.txt:
-- dynamic Watchdog kill log=0; 70 s blocked log=0; DisplayManagerService
-  onBootPhase=0; Output::composeSurfaces=0; drmhwc framebuffer error=0.
-- watchdog_kill=1 is the static string literal "*** WATCHDOG KILLING SYSTEM
-  PROCESS" in the loaded framework, not a kill event.
-- boot_display_call=3 is not a block; DisplayManagerService.onBootPhase is 0.
-- The "ANDROID-DESKTOP-SIGNAL" status only means the final frame is
-  desktop-like (nonblack >= 8%, distinct colors >= 64); it does not prove the
-  launcher or a usable desktop.
+Observed evidence (out/qemu-stable/ in the evidence artifact):
+- OVMF UEFI -> ZineROM PC Ultra Stable GRUB menu -> kernel/initrd -> Android.
+- ADB reached the guest at 21:23:37 UTC; the Allow USB debugging? dialog was
+  approved by an on-screen QMP click at 21:24:18 UTC (click 17 at 856,514).
+- Boot complete at 21:24:55 UTC; launcher
+  com.android.launcher3/.uioverrides.QuickstepLauncher in the foreground;
+  device_provisioned=1; user_setup_complete=1 for user 10 and user 0.
+- Settings opened at 21:25:48 UTC: com.android.settings/
+  .homepage.SettingsHomepageActivity in a visible freeform task; screenshot
+  adb-settings.png shows the Settings home window over the desktop.
+- HOME returned to the launcher at 21:26:04 UTC; adb-launcher-home.png and
+  latest.png show the launcher home screen (wallpaper, clock, Trash, status
+  bar, dock). adb-launcher.png was captured before the first launcher frame
+  drew (mostly black bar).
+- Desktop verification passed at 21:26:12 UTC.
+- RAM markers: dynamic Watchdog kill log=0, 70 s block=0,
+  DisplayManagerService.onBootPhase=0, Output::composeSurfaces=0,
+  drmhwc framebuffer error=0.
 
-Observed from the serial log, RAM logcat context and latest.png (1280x800):
-- OVMF UEFI -> GRUB shows the ZineROM PC Ultra Stable menu entries.
-- GRUB counts down 10 s and starts "ZineROM PC Ultra Stable Live (Android 17)".
-- Kernel and initrd load; pc-init mounts system.img and starts Android init.
-- 30 screenshots were taken, all 30 distinct frames.
-- Android boot animation service exited with status 0 after 179.8 s:
-  "init: Service 'bootanim' (pid 824) exited with status 0 oneshot service
-  took 179.772995 seconds in background".
-- WindowManager enabled the screen after boot; BOOT_COMPLETED was posted for
-  user #10; PcSetupActivity created its surface:
-  org.lineageos.setupwizard/org.lineageos.setupwizard.pc.PcSetupActivity.
-- Launcher process (pid 3246, com.android.launcher3) started and is running
-  in the background.
-- The final 1280x800 frame is the Android first-boot Setup Wizard:
-  "Welcome" / "Choose your language." / "Step 1 of 10".
-- The launcher UI is NOT in the foreground. The 10-step Setup Wizard has not
-  been completed. Usability and desktop support are NOT verified.
-
-Static audit in the same run: 58 passed, 0 failed.
-ISO validation in the same run: passed (built from pinned base, fsck.erofs).
+Static audit in the same run: 63 passed, 0 failed.
+ISO validation in the same run: passed (pinned base, fsck.erofs).
 
 Limits:
 - QEMU TCG only (no /dev/kvm in the CI runner). This is diagnostic evidence,
-  not physical laptop evidence. Levels G-J remain untested.
+  not physical laptop evidence. Levels G-J remain untested on hardware.
 - No hardware driver (display GPU, Wi-Fi, audio, touchpad, suspend) is
   verified by this QEMU run.
-- Launcher UI, usable desktop, installer runtime, reboot and shutdown were not
-  verified.
+- Installer runtime, Windows/ESP preservation, dual-boot selection, installed
+  system boot, recovery runtime, reboot and shutdown were not verified.

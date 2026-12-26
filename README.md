@@ -3,16 +3,40 @@
 A native, bare-metal x86_64 Android PC operating system for the
 **Lenovo IdeaPad 330-15IKB (Machine Type 81DE)**.
 
-> **Current status: pre-release, build and QEMU diagnostic validated, laptop hardware not tested.**
-> The local ISO passed 61/61 validation checks. CI run `51431175572` passed:
-> build, 61 checks, 48 static checks, and a 15-minute QEMU UEFI boot that reached
-> Android init and the boot animation (no desktop under TCG). Details are in
-> [TESTING.md](TESTING.md) and [BUILD_STATUS.md](BUILD_STATUS.md).
-> **No one has booted this image on the Lenovo laptop yet.** No hardware driver
-> is claimed as verified. Do not install it on a daily-use machine until you
-> have tested the live ISO and backed up your data.
+ZineROM PC is **not** an emulator, **not** a virtual machine and **not** a
+USB-only live system. The goal is a permanent Android installation on the
+laptop's internal HDD, in a dedicated **90 GB** partition, with Windows 10
+still intact and selectable at every startup.
 
-## Target device
+> **Current status: pre-release. No one has booted this image on the Lenovo
+> laptop yet, and the installer has not been run on a real or virtual disk by
+> ZineROM yet.** QEMU diagnostic runs are not hardware evidence. Do not install
+> this on a daily-use machine before you test the live ISO and back up your
+> data. Exact evidence is in [TESTING.md](TESTING.md) and
+> [BUILD_STATUS.md](BUILD_STATUS.md).
+
+## What ZineROM PC is
+
+- **Native Android PC OS.** UEFI firmware starts shim, GRUB and the Linux
+  kernel. The kernel starts Android 17 userspace directly on the laptop.
+- **Permanent internal HDD installation.** The upstream installer copies the
+  system into a folder `lineage/` on a chosen Linux partition of the internal
+  HDD.
+- **Windows 10 + Android dual boot.** The upstream installer keeps Windows
+  partitions, the EFI System Partition (ESP) and recovery partitions. It adds
+  `EFI/LineageOS` boot files, a UEFI boot entry and a Windows chainload entry.
+  Android and Windows stay independently bootable.
+- **Dedicated 90 GB Android partition.** This is a project requirement. You
+  must prepare and select the 90 GB partition yourself; the upstream installer
+  does not enforce 90 GB.
+- **Remaster, not a fork.** ZineROM does not rebuild Android or the kernel. It
+  pins one verified upstream ISO by size and SHA-256 and changes only the boot
+  menu, the readme and the Secure Boot note.
+
+ZineROM PC is not Samsung One UI. No Samsung framework, services, logos or
+binaries are used.
+
+## Target hardware
 
 | Item | Target |
 |---|---|
@@ -23,55 +47,23 @@ A native, bare-metal x86_64 Android PC operating system for the
 | RAM | 8 GB DDR4 |
 | Storage | Internal HDD |
 | Architecture | x86_64 |
-| Installation target | Dedicated 90 GB partition |
-| Boot | UEFI (BIOS boot files are present but the target flow is UEFI) |
+| Existing OS | Windows 10 |
+| Android install target | Dedicated 90 GB partition |
+| Boot | UEFI (BIOS boot files are present, but the target flow is UEFI) |
 
-This project targets this laptop only.
+This project targets this laptop only. Static modules and firmware do not prove
+that a driver works on the laptop.
 
-## What ZineROM PC is
+## Android base
 
-ZineROM PC is a native Android PC operating system. It boots directly on the
-laptop hardware through UEFI, GRUB, a Linux kernel and Android userspace. It is
-**not** an emulator and **not** a virtual machine.
+**Selected base: CapivaOS / LineageOS 24.0 for x86_64 PCs (Android 17).**
+Android 16 was evaluated; no maintained, installable Android 16 x86_64 PC image
+with the needed graphics, audio, Wi-Fi, installer and UEFI stack was found.
+See [docs/STABLE_BASE_SELECTION.md](docs/STABLE_BASE_SELECTION.md).
 
-The Ultra Stable Edition focuses on reliability, not new features. It keeps the
-upstream kernel, kernel command line, zram setup, CPU power handling, thermal
-handling and security settings unchanged. The ZineROM remaster changes only the
-boot menu, the readme and the Secure Boot note.
-
-**ZineROM PC is not Samsung One UI.** The previous One UI port objective is
-cancelled. No Samsung framework, services, logos or binaries are used. Genuine
-One UI 7/8/9 is not technically possible on this x86_64 laptop with public
-firmware and tools; see [docs/ONEUI9_PORT_FEASIBILITY.md](docs/ONEUI9_PORT_FEASIBILITY.md)
-for the archived technical report.
-
-## Android version selection
-
-The project compared Android 16 and Android 17 bases in December 2026.
-
-| Candidate | Android | State | Result |
-|---|---|---|---|
-| CapivaOS / LineageOS 24 PC | 17 | Active maintained x86_64 PC port. Public ISO builds. Linux 7.2, Mesa 26, UEFI + BIOS, shim/MOK, PC audio/Wi-Fi/Bluetooth/power HALs, installer with Windows chainload. | **Selected** |
-| CapivaOS / LineageOS 23 PC | 16 | No published Android 16 ISO or download folder found. The LineageOS 23.2 `pc_basic_x86_64` tree is a minimal manual build target, not a ready PC distribution. | Not available |
-| AOSP 16 x86_64 (CathodeOS bring-up) | 16 | Public bring-up project; graphics, audio, Wi-Fi and suspend are incomplete. No reproducible release ISO. | Not usable |
-| Bliss OS | 16 or older | Public images paused. Last official generic image is old and gets no updates. | Archived / not maintained |
-| Android-x86 | 9 | Dormant since 2021. | Too old |
-| PrimeOS | older | Discontinued for general PCs. | Rejected |
-
-**Decision: Android 17 (CapivaOS / LineageOS 24.0 for x86_64 PCs).** Android 17
-was not selected because it is newer. It was selected because **no maintained,
-installable Android 16 x86_64 PC image exists** that meets the GPU, audio,
-Wi-Fi, installer, UEFI and maintenance requirements. A stable Android 16 build
-would be preferred if one existed. See
-[docs/STABLE_BASE_SELECTION.md](docs/STABLE_BASE_SELECTION.md) for the full
-comparison and sources.
-
-### Selected base
-
-- Upstream: **CapivaOS / LineageOS 24.0 for x86_64 PCs** (`device/pc/pc_x86_64`)
 - Upstream build: `lineage-pc-combined-20261223-0927.iso` (2026-12-23)
-- Android 17, API 37, security patch 2026-12-01
-- Kernel: Linux `7.2.15-lineage-pc` (upstream Fedora-based PC config + Android)
+- Android 17 (API 37), security patch 2026-12-01
+- Kernel: Linux `7.2.15-lineage-pc`
 - Graphics: Mesa 26 (`iris` for Intel, `radeon`/`radeonsi`/`radv` for AMD),
   minigbm, drm_hwcomposer
 - Boot: UEFI shim -> GRUB -> signed kernel; BIOS El Torito also present;
@@ -81,123 +73,153 @@ comparison and sources.
   `d71adf7cd67b90939984bf305477c568cea490c138b4c493253e4c611f3df9fd`
 - Pin file: [config/base-stable.env](config/base-stable.env)
 
-This snapshot includes upstream stability fixes from the 2026-12-23 build:
-startup fix for PCs without Intel HWP, faster internal storage access, Bluetooth
-reconnect after sleep, and Intel HD Audio speaker fixes. These are upstream
-changes, not ZineROM patches.
+The pinned snapshot includes upstream stability fixes from the 2026-12-23
+build: startup fix for PCs without Intel HWP, faster internal storage access,
+Bluetooth reconnect after sleep, and Intel HD Audio speaker fixes. These are
+upstream changes, not ZineROM patches.
+
+## Installation and dual-boot behavior
+
+ZineROM uses the **upstream installer** (`PcInstaller` app and `pc-installd`
+service) from the pinned base. It does not invent a second installer.
+
+From static inspection of the pinned image, the upstream installer:
+
+1. Reads the GPT disk layout and the UEFI firmware boot entries.
+2. Detects the existing ESP and Windows Boot Manager
+   (`EFI/Microsoft/Boot/bootmgfw.efi`).
+3. Lists Linux partitions (ext4, F2FS, Btrfs) and unallocated space so you can
+   choose the target partition.
+4. Checks filesystem type and free space, and refuses BitLocker, LUKS/encrypted,
+   LVM, RAID, ISO and live-USB targets.
+5. Shows what will happen. **Nothing is written until you press Install.**
+6. Copies Android into a folder `lineage/` on the chosen partition and keeps
+   your existing files on that partition.
+7. Creates persistent user data (data image on the target or a data partition).
+8. Writes boot files to `EFI/LineageOS` on the existing ESP and adds a UEFI
+   boot entry. It keeps Windows Boot Manager and the other ESP files.
+9. Writes a startup menu with Android, safe graphics, the previous system and
+   a Windows chainload entry.
+10. Provides fallback after a failed start: GRUB tries the previous system and
+    the live ISO has a **Recovery and rescue** menu that can boot the installed
+    system, chainload the Windows Boot Manager or open the UEFI firmware
+    settings.
+
+What the upstream installer does **not** do:
+
+- It does **not** enforce the 90 GB size. It accepts smaller Linux partitions.
+  You must create and select the dedicated 90 GB partition yourself.
+- It writes the installed menu title `LineageOS`, not `ZineROM`.
+- It has not been run by ZineROM on a real or virtual disk yet. Installer
+  preservation of Windows and the ESP is checked by static strings and
+  upstream behavior only; levels H and I are still untested.
+
+Read the full guide: [INSTALLATION.md](INSTALLATION.md).
+
+## Installation requirements
+
+- Lenovo IdeaPad 330-15IKB (81DE) with UEFI and 8 GB RAM.
+- An 8 GB or larger USB stick (data is erased when you write the ISO), in DD
+  mode or Ventoy.
+- A **dedicated 90 GB partition** or 90 GB unallocated space on the HDD.
+- Windows recovery drive and a backup of important files.
+- Secure Boot OFF, or enroll the upstream key in MokManager
+  (`ENROLL_THIS_KEY_IN_MOKMANAGER.der`; see the Secure Boot note in the ISO).
 
 ## Main features
 
 - Native UEFI boot with a ZineROM Ultra Stable boot menu.
-- Live environment on USB (DD mode or Ventoy), with optional persistent live
-  mode that keeps data on the USB stick.
-- Native Android userspace and desktop (from the upstream base).
-- Installer app (`PcInstaller` + `pc-installd`) that installs to a folder
-  `lineage/` on a chosen partition and keeps Windows and the ESP.
-- Dedicated **90 GB** partition target with explicit confirmation before any
-  write.
-- Recovery and rescue menu: boot the installed system, shim chainload, Windows
-  Boot Manager chainload, UEFI firmware settings, reboot, power off.
+- Live USB environment with an optional persistent live mode (`pc.persist=1`).
+- Upstream Android 17 PC desktop and apps. In the QEMU diagnostic VM the
+  Android launcher desktop, Settings app and return to home are verified.
+  Physical laptop use is not verified yet.
+- Upstream installer with partition safety and Windows/ESP preservation.
+- Recovery and rescue menu: boot installed system, boot installed system with
+  shim, chainload Windows Boot Manager, UEFI firmware settings, reboot, power
+  off.
 - Diagnostics menu: serial console, ADB over network, verbose kernel log, live
   without KernelSU.
 - Stability fallback entries: **Intel UHD 620 only** (`amdgpu.modeset=0`) and
   **safe graphics** (`nomodeset`).
 - No extra kernel tuning, overclocking, undervolting or security disabling.
 
-## Hardware compatibility
+## Supported hardware and compatibility
 
 **No hardware item has been verified on the actual Lenovo laptop yet.** The
-table below separates static evidence from real tests.
+table separates static evidence from real tests.
 
 | Component | Static evidence in the pinned image | Laptop status |
 |---|---|---|
-| CPU i5-8250U | x86_64 Android 17; SSE4.2 supported by Kaby Lake R | Untested |
-| UEFI boot | shim + GRUB + signed kernel; UEFI and BIOS El Torito | Partially tested in QEMU only: boot menu -> kernel -> Android init -> boot animation (see TESTING.md) |
+| CPU i5-8250U | x86_64 Android 17; Kaby Lake Refresh | Untested |
+| UEFI boot | shim + GRUB + signed kernel; UEFI and BIOS El Torito | QEMU diagnostic only |
 | Intel UHD 620 | `i915.ko`; Kaby Lake DMC/GuC/HuC firmware; Mesa `iris`; drm_hwcomposer | Untested |
-| AMD Radeon 530 | `amdgpu.ko`, `radeon.ko`; Polaris 12 firmware; Mesa `radeonsi`/`radv` | Untested; chip variant must be confirmed on laptop; acceleration not guaranteed |
-| Hybrid graphics | Upstream selects the GPU that drives the screen and lets idle AMD dGPUs sleep; Intel-only fallback entry | Untested |
+| AMD Radeon 530 | `amdgpu.ko`, `radeon.ko`; Polaris 12 firmware; Mesa `radeonsi`/`radv` | Untested; chip variant must be confirmed; acceleration not guaranteed |
+| Hybrid graphics | Upstream selects the GPU that drives the screen; Intel-only fallback entry | Untested |
 | Audio | `snd-hda-intel.ko`, HDA codec modules, AIDL audio over ALSA, `pc-audio.sh` | Untested |
 | Wi-Fi | `iwlwifi`/`iwlmvm` (Intel 3165), `ath10k_pci` (QCA9377), `rtw88_8821ce` (RTL8821CE) + firmware | Untested; card variant must be confirmed |
 | Bluetooth | `btusb.ko`, `bluetooth.ko`, `pc-bt-firmware.sh` | Untested |
-| Keyboard / touchpad | ACPI/PS2 input; `elan_i2c.ko`, `i2c-hid-acpi.ko`; PS/2 modules expected built in | Untested |
-| HDD storage | Linux block layer; BFQ scheduler on rotational disks; upstream ext4/F2FS/Btrfs support | Untested |
+| Keyboard / touchpad | ACPI/PS2 input; `elan_i2c.ko`, `i2c-hid-acpi.ko` | Untested |
+| HDD storage | Linux block layer; BFQ scheduler on rotational disks; ext4/F2FS/Btrfs support | Untested |
 | Suspend / resume | Upstream `pc-wakeup.sh`, Power HAL, wakeup handling | Untested |
 | Display brightness | DRM backlight | Untested |
 | Ethernet | `r8169.ko` + `rtl_nic` firmware | Untested |
 
-### Unsupported or not guaranteed
+### Not supported or not guaranteed
 
-- Genuine Samsung One UI, Samsung apps and Samsung framework features.
 - Simultaneous use of both GPUs for acceleration on this laptop.
 - Radeon 530 acceleration, video decoding or power management.
 - Stable suspend/resume, audio, Wi-Fi or Bluetooth on this exact unit.
-- Automatic enforcement of the 90 GB partition size (prepare it yourself).
+- Automatic enforcement of the 90 GB partition size.
 - A ZineROM-branded installed boot menu (the installed title is upstream
   `LineageOS`).
+- Battery life, thermal behavior or long-run stability claims.
 
-## Installation requirements
+## Verification status
 
-- Lenovo IdeaPad 330-15IKB (81DE) with UEFI and at least 8 GB RAM.
-- An 8 GB or larger USB stick (data will be erased when you write the ISO).
-- A **dedicated 90 GB partition** or 90 GB unallocated space on the HDD.
-- Windows recovery drive and a backup of important files.
-- Secure Boot OFF, or enroll the upstream key in MokManager
-  (`ENROLL_THIS_KEY_IN_MOKMANAGER.der`).
+| Level | Meaning | Status |
+|---|---|---|
+| A | Build successful | **PASS** (local + CI) |
+| B | ISO generated | **PASS** (local + CI artifact) |
+| C | ISO validated | **PASS** (61/61 validation checks, 63/63 static audit, `fsck.erofs`) |
+| D | UEFI boot verified | **PASS in QEMU only** (OVMF -> ZineROM menu -> kernel -> Android init); laptop untested |
+| E | Android first boot | **PASS in QEMU only** (`boot_completed=1`, setup complete, no Watchdog block); laptop untested |
+| F | Android desktop / launcher | **PASS in QEMU only** (CI run `52009982275`: launcher foreground, Settings opened as a desktop window, returned home; desktop-like frame); **NOT VERIFIED ON LAPTOP** |
+| G | Hardware driver compatibility | **NOT TESTED** — needs physical laptop |
+| H | Installation and Windows preservation | **NOT TESTED** — needs real or virtual disk |
+| I | Installed system boot / dual-boot selection | **NOT TESTED** |
+| J | Reboot, shutdown, stability | **NOT TESTED** |
+| K | Recovery after failed Android boot | Documented live-ISO rescue menu; runtime recovery not tested |
 
-### Dual-boot behavior
+QEMU is a diagnostic tool only. It does not prove laptop hardware, drivers,
+installation, Windows preservation or stability. Full evidence, commands and
+CI run records: [TESTING.md](TESTING.md).
 
-The installer must preserve Windows and your personal files:
+## Known issues and limitations
 
-- It installs into a folder `lineage/` on the partition you choose.
-- It keeps Windows partitions, the EFI System Partition (ESP) and recovery
-  partitions. It does **not** format the ESP or the whole disk.
-- It adds boot files in `EFI/LineageOS` and adds a Windows chainload entry.
-- It refuses BitLocker, LUKS, LVM, RAID, encrypted and live-USB targets.
-- It shows what will happen and **nothing is written until you press Install**.
-- **It does not enforce 90 GB.** You must create and select the dedicated
-  90 GB partition yourself. Do not confirm a whole-disk erase on the Windows
-  disk.
-- The installed GRUB menu title is upstream `LineageOS` (written by
-  `pc-installd`). Windows remains in its own partition and boot entry.
+See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Main limits:
 
-Read the full guide: [INSTALLATION.md](INSTALLATION.md).
+- No physical laptop test yet.
+- Installer not yet run on a real or virtual disk by ZineROM.
+- 90 GB partition size is not enforced by the upstream installer.
+- Installed menu title is upstream `LineageOS`.
+- Secure Boot needs the upstream key enrolled in MokManager, or Secure Boot
+  off.
+- The upstream URL is a moving `latest` file; exact rebuilds need an archived
+  copy of the pinned ISO.
+- QEMU CI has no KVM. TCG is slow; the diagnostic harness uses
+  `virtio-vga-gl` with host Mesa GL on Xvfb.
+- The CI QEMU run drives Android over ADB and checks the launcher and Settings.
+  That is virtual-machine evidence, not laptop evidence.
 
-## Download and SHA-256 verification
+## Download, build and test
 
-- ISO filename: `ZineROM-PC-UltraStable-x86_64.iso`
-- Local validated build size: **2,872,836,096 bytes**
-- Local validated build SHA-256:
-  `2a8a9f17071b870a3e245b571d210f2cc47448471ff831c3028567c33cd20948`
-- The GitHub Actions workflow `stable-edition-iso.yml` builds, validates and
-  uploads the ISO artifact and `.sha256` file for the branch
-  `development/stable-edition`. Run
-  [`51431175572`](https://github.com/nova-arch008/ZineROM-PC/actions/runs/51431175572)
-  succeeded and uploaded artifact `ZineROM-PC-UltraStable-x86_64`
-  (2,542,047,367 bytes) with a 14-day retention. Download it from the
-  [Actions](https://github.com/nova-arch008/ZineROM-PC/actions) tab.
-- A `stable-v*` tag publishes a GitHub Release only after the build and test
-  job passes. **No stable release tag will be made before physical laptop
-  testing.** Failed builds are never published as releases.
+The GitHub Actions workflow builds, validates and uploads the ISO artifact and
+`.sha256` file for `development/stable-edition`. Download artifacts from the
+[Actions](https://github.com/nova-arch008/ZineROM-PC/actions) tab. A
+`stable-v*` tag publishes a release only after the build job passes. **No
+stable release tag is created before physical laptop testing.**
 
-Verify before writing the USB stick:
-
-```bash
-sha256sum -c ZineROM-PC-UltraStable-x86_64.iso.sha256
-```
-
-On Windows PowerShell:
-
-```powershell
-Get-FileHash .\ZineROM-PC-UltraStable-x86_64.iso -Algorithm SHA256
-```
-
-Compare the result with the `.sha256` file or the value above.
-
-## Build from source
-
-The build downloads the pinned upstream ISO, verifies size and SHA-256, then
-remasters the boot menu and notes with `xorriso`. It needs `xorriso`, `curl`
-and about 6 GB free disk space.
+Build from source:
 
 ```bash
 source config/base-stable.env
@@ -207,57 +229,18 @@ SYS_ROOT=/path/to/extracted-sysroot bash scripts/validate-iso-stable.sh \
 SYS_ROOT=/path/to/extracted-sysroot bash scripts/test-stable-static.sh
 ```
 
-The ISO is written to `out/ZineROM-PC-UltraStable-x86_64.iso` with a `.sha256`
-file. Full test instructions: [TESTING.md](TESTING.md).
+QEMU diagnostic (TCG + `virtio-vga-gl` on Xvfb):
 
-## Automated testing and CI
+```bash
+QTIME=1800 SHOT_EVERY=60 CPUS=4 MEM=6144 OUTDIR=out/qemu-stable \
+  bash scripts/test-qemu-a17.sh out/ZineROM-PC-UltraStable-x86_64.iso
+```
 
-CI workflow: [.github/workflows/stable-edition-iso.yml](.github/workflows/stable-edition-iso.yml)
-
-It runs on `development/stable-edition`:
-
-1. Installs tools (`xorriso`, `erofs-utils`, QEMU, OVMF).
-2. Caches and verifies the pinned base ISO (size + SHA-256).
-3. Builds the ISO.
-4. Extracts `system.img` and runs the 61-check structural validation, including
-   `fsck.erofs` integrity.
-5. Runs the static installer-safety, tuning and hardware-path audit.
-6. Runs a 15-minute advisory QEMU UEFI test under software emulation (TCG).
-7. Uploads the ISO, checksum and test evidence.
-8. On a `stable-v*` tag, publishes a release only if the build job passed.
-
-QEMU is a diagnostic tool only. It is not proof that the laptop hardware works.
-
-## Current development status
-
-| Level | Meaning | Status |
-|---|---|---|
-| A | Build successful | **PASS** (local + CI run `51431175572`) |
-| B | ISO generated | **PASS** (local + CI artifact) |
-| C | ISO validated | **PASS** (61/61 local + CI; static audit 48/48) |
-| D | UEFI boot verified | **PASS, QEMU diagnostic only** (OVMF -> menu -> kernel -> Android init -> boot animation; laptop untested) |
-| E | Android userspace verified | **PARTIAL, QEMU only** (boot animation; desktop not seen in 900 s TCG; laptop untested) |
-| F | Desktop verified | **NOT VERIFIED** |
-| G | Hardware drivers verified | **NOT TESTED** |
-| H | Installation verified | **NOT TESTED** |
-| I | Installed system boot verified | **NOT TESTED** |
-| J | Stability testing completed | **NOT TESTED** |
-
-Do not read "build passed" as "the laptop works". The laptop must still be
-tested. Final acceptance requires real results for levels D-J.
-
-## Known issues
-
-See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Main limits:
-
-- No physical laptop test yet.
-- Installer has not been run on a real or virtual disk by this project.
-- 90 GB partition size is not enforced by the upstream installer.
-- Installed menu title is upstream `LineageOS`.
-- Secure Boot needs the upstream key or Secure Boot off.
-- Upstream URL is a moving `latest` file; exact rebuilds need an archived copy.
-- QEMU in this environment has no KVM; TCG is slow. The 15-minute CI run
-  reached the Android boot animation but not the desktop.
+The QEMU script boots the GRUB diagnostics entry "Debug: ADB over the network",
+then `scripts/qemu-desktop-drive.py` approves ADB on screen, requires the
+launcher to be in the foreground with setup complete, opens Settings as an app
+check and returns home, and saves screenshots and `desktop-state.txt`. A run
+that does not show the launcher and Settings fails.
 
 ## Project documents
 
@@ -270,7 +253,6 @@ See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Main limits:
 - [CHANGELOG.md](CHANGELOG.md) — project history
 - [docs/STABLE_BASE_SELECTION.md](docs/STABLE_BASE_SELECTION.md) — Android 16 vs 17 decision
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — boot chain, installer, hardware path
-- `docs/` — archived research and earlier Alpha/Experimental reports
 
 ## Repository layout
 
@@ -280,7 +262,9 @@ overlay/stable/                 Ultra Stable GRUB menu, readme, Secure Boot note
 scripts/build-iso-stable.sh     Verified remaster build for Ultra Stable Edition
 scripts/validate-iso-stable.sh  61 structural and identity checks
 scripts/test-stable-static.sh   Static installer safety and tuning audit
-scripts/test-qemu-a17.sh        Advisory QEMU UEFI diagnostic test
+scripts/test-qemu-a17.sh        Diagnostic QEMU UEFI + desktop automation test
+scripts/qemu-desktop-drive.py   ADB Setup Wizard / launcher / app check
+scripts/xwd2png.py              XWD frame converter for GL scanouts
 .github/workflows/stable-edition-iso.yml  CI and guarded release workflow
 ```
 
@@ -293,4 +277,4 @@ ZineROM PC original scripts, menu files and documentation are provided under
 GPL-2.0-only unless a file says otherwise. Upstream LineageOS, CapivaOS and
 Android components keep their own licenses. The ISO is assembled at build time
 from an unmodified, checksum-verified upstream ISO. No proprietary firmware,
-Samsung files, or vendor binaries are stored in this repository.
+Samsung files or vendor binaries are stored in this repository.
