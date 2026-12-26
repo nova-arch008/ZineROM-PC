@@ -15,8 +15,10 @@ Environment:
   RES           guest display size (default: 1280x800)
   DISPLAY       X display of the QEMU SDL window (for the ADB auth dialog)
   MONITOR_SOCK  QEMU monitor unix socket (keyboard fallback)
+  QMP_SOCK      QEMU QMP unix socket (absolute tablet clicks)
   DRIVE_MAX_WAIT  seconds to wait for ADB/boot (default: 1200)
 """
+import json
 import os
 import re
 import shutil
@@ -33,6 +35,7 @@ ADB = os.environ.get("ADB", "adb")
 RES = os.environ.get("RES", "1280x800")
 DISPLAY = os.environ.get("DISPLAY", "")
 MONITOR = os.environ.get("MONITOR_SOCK", "")
+QMP = os.environ.get("QMP_SOCK", "")
 MAX_WAIT = int(os.environ.get("DRIVE_MAX_WAIT", "1200"))
 GW, GH = [int(v) for v in RES.split("x")]
 
@@ -184,6 +187,47 @@ def get_geom():
     return None
 
 
+def qmp_click(gx, gy):
+    """Click absolute guest coordinates through QMP on the USB tablet."""
+    if not QMP or not os.path.exists(QMP):
+        return False
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(5)
+        s.connect(QMP)
+        try:
+            s.recv(65536)
+        except OSError:
+            pass
+
+        def send(obj):
+            s.sendall((json.dumps(obj) + "\n").encode())
+            time.sleep(0.08)
+            try:
+                s.recv(65536)
+            except OSError:
+                pass
+
+        send({"execute": "qmp_capabilities"})
+        xv = int(round(gx * 32767.0 / max(1, GW - 1)))
+        yv = int(round(gy * 32767.0 / max(1, GH - 1)))
+        send({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "abs", "data": {"axis": "x", "value": xv}},
+            {"type": "abs", "data": {"axis": "y", "value": yv}}]}})
+        time.sleep(0.2)
+        send({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "btn", "data": {"down": True, "button": "left"}}]}})
+        time.sleep(0.08)
+        send({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "btn", "data": {"down": False, "button": "left"}}]}})
+        s.close()
+        log("QMP click guest=(%d,%d)" % (gx, gy))
+        return True
+    except Exception as exc:
+        log("QMP click failed: %s" % exc)
+        return False
+
+
 def xclick(gx, gy):
     geom = get_geom()
     if not geom:
@@ -263,7 +307,8 @@ def authorize(deadline):
             time.sleep(1)
         STATE["auth_clicks_tried"] = i + 1
         write_state()
-        xclick(gx, gy)
+        if not qmp_click(gx, gy):
+            xclick(gx, gy)
         time.sleep(1.5)
         if adb_state() == "device":
             STATE["adb_authorized"] = 1
@@ -625,7 +670,7 @@ def main():
             pass
     write_state()
     deadline = time.time() + MAX_WAIT
-    log("driver start serial=%s res=%s display=%s monitor=%s" % (SERIAL, RES, DISPLAY, bool(MONITOR)))
+    log("driver start serial=%s res=%s display=%s monitor=%s qmp=%s" % (SERIAL, RES, DISPLAY, bool(MONITOR), bool(QMP)))
     if not authorize(deadline):
         STATE["reason"] = "adb_not_authorized"
         write_state()
