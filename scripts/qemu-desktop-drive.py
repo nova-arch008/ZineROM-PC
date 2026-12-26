@@ -220,10 +220,14 @@ def save_xwd_png(name):
 
 
 AUTH_CLICKS = [
-    (856, 514), (880, 514), (830, 514), (900, 520), (856, 540), (856, 485),
-    (920, 540), (800, 540), (780, 514), (940, 514), (720, 520), (1000, 530),
-    (660, 520), (1040, 540), (600, 540), (1100, 560), (560, 560), (1160, 580),
-    (860, 560), (860, 450), (760, 480), (960, 480), (860, 580), (700, 560),
+    (868, 463), (869, 465), (866, 462), (872, 463), (868, 470),
+    (856, 463), (880, 463), (800, 463), (840, 463), (900, 463),
+    (868, 455), (868, 475), (868, 450), (868, 480), (760, 463),
+    (960, 463), (856, 514), (880, 514), (830, 514), (900, 520),
+    (856, 540), (856, 485), (920, 540), (800, 540), (780, 514),
+    (940, 514), (720, 520), (1000, 530), (660, 520), (1040, 540),
+    (600, 540), (1100, 560), (560, 560), (1160, 580), (860, 560),
+    (860, 450), (760, 480), (960, 480), (860, 580), (700, 560),
     (860, 610), (860, 400), (520, 520), (1180, 600),
 ]
 
@@ -233,6 +237,8 @@ KEY_TRIES = [
     ("tab", "tab", "ret"), ("shift-tab", "shift-tab", "ret"),
     ("right", "ret"), ("left", "ret"), ("down", "ret"), ("up", "ret"),
     ("tab", "tab", "tab", "ret"),
+    ("shift-tab", "shift-tab", "shift-tab", "ret"),
+    ("tab", "tab", "tab", "tab", "ret"),
 ]
 
 
@@ -244,6 +250,39 @@ def authorize(deadline):
     key_idx = 0
     click_idx = 0
     passes = 0
+
+    def approve_by_click(i):
+        gx, gy = AUTH_CLICKS[i]
+        if get_geom() is None:
+            time.sleep(1)
+        STATE["auth_clicks_tried"] = i + 1
+        write_state()
+        xclick(gx, gy)
+        time.sleep(1.5)
+        if adb_state() == "device":
+            STATE["auth_method"] = "click:%d,%d" % (gx, gy)
+            write_state()
+            log("ADB approved by click at %d,%d" % (gx, gy))
+            return True
+        adb_disconnect()
+        time.sleep(0.2)
+        return False
+
+    def approve_by_keys(i):
+        seq = KEY_TRIES[i]
+        log("auth keyboard try %s" % "+".join(seq))
+        for key in seq:
+            sendkey(key)
+            time.sleep(0.8)
+        time.sleep(2.0)
+        if adb_state() == "device":
+            STATE["auth_method"] = "keyboard:" + "+".join(seq)
+            write_state()
+            log("ADB approved by keyboard (%s)" % "+".join(seq))
+            return True
+        # Do not disconnect here: dropping the transport can reset dialog focus.
+        return False
+
     while time.time() < deadline:
         adb_connect()
         st = adb_state()
@@ -263,36 +302,13 @@ def authorize(deadline):
                 log("ADB is unauthorized: saved adb-auth.png; approving on screen")
                 saved_shot = True
             if key_idx < len(KEY_TRIES):
-                seq = KEY_TRIES[key_idx]
+                if approve_by_keys(key_idx):
+                    return True
                 key_idx += 1
-                log("auth keyboard try %s" % "+".join(seq))
-                for key in seq:
-                    sendkey(key)
-                    time.sleep(0.5)
-                time.sleep(1.5)
-                if adb_state() == "device":
-                    STATE["auth_method"] = "keyboard:" + "+".join(seq)
-                    write_state()
-                    log("ADB approved by keyboard (%s)" % "+".join(seq))
-                    return True
-                adb_disconnect()
-                time.sleep(0.2)
             elif click_idx < len(AUTH_CLICKS):
-                gx, gy = AUTH_CLICKS[click_idx]
-                click_idx += 1
-                if get_geom() is None:
-                    time.sleep(1)
-                STATE["auth_clicks_tried"] = click_idx
-                write_state()
-                xclick(gx, gy)
-                time.sleep(1.5)
-                adb_disconnect()
-                time.sleep(0.2)
-                if adb_state() == "device":
-                    STATE["auth_method"] = "click:%d,%d" % (gx, gy)
-                    write_state()
-                    log("ADB approved by click at %d,%d" % (gx, gy))
+                if approve_by_click(click_idx):
                     return True
+                click_idx += 1
             else:
                 passes += 1
                 if passes == 1:
@@ -304,6 +320,10 @@ def authorize(deadline):
                     passes = 0
                 key_idx = 0
                 click_idx = 0
+                adb_disconnect()
+                time.sleep(0.5)
+                adb_connect()
+                time.sleep(1)
             time.sleep(0.3)
         else:
             time.sleep(5)
@@ -429,18 +449,14 @@ def handle_system_dialogs():
 
 def dismiss_usb_debugging():
     """Close the Allow USB debugging? activity after ADB is authorized."""
-    for attempt in range(2):
-        sh("uiautomator dump /data/local/tmp/ui.xml", timeout=60)
-        r = adb("exec-out", "cat", "/data/local/tmp/ui.xml", timeout=30)
-        if r.stdout and "<hierarchy" in r.stdout:
-            nodes = parse_ui(r.stdout)
-            if click_label(nodes, ("allow", "cancel", "ok")):
-                time.sleep(2)
-                return True
-        time.sleep(1)
-    log("USB debugging dialog: no button found; sending BACK")
-    sh("input keyevent 4", timeout=20)
+    log("tapping Allow on USB debugging dialog at (868,463)")
+    sh("input tap 868 463", timeout=20)
     time.sleep(2)
+    act = current_activity()
+    if act and "UsbDebuggingActivity" in act:
+        log("USB debugging dialog still open; sending BACK")
+        sh("input keyevent 4", timeout=20)
+        time.sleep(2)
     return True
 
 
@@ -615,13 +631,13 @@ def main():
     act = ""
     usb_dismissals = 0
     while time.time() < deadline:
-        if handle_system_dialogs():
-            continue
         act = current_activity()
         if act and "UsbDebuggingActivity" in act and usb_dismissals < 6:
             usb_dismissals += 1
             log("USB debugging approval dialog is still open; dismissing (try %d)" % usb_dismissals)
             dismiss_usb_debugging()
+            continue
+        if handle_system_dialogs():
             continue
         bc = sh("getprop sys.boot_completed", timeout=15).stdout.strip()
         if STATE["boot_completed"] != bc:
