@@ -193,6 +193,12 @@ def xclick(gx, gy):
     rx = x + int(round(gx * w / float(GW)))
     ry = y + int(round(gy * h / float(GH)))
     log("xdotool click guest=(%d,%d) root=(%d,%d) geom=%s" % (gx, gy, rx, ry, geom))
+    # Focus the SDL window first so the SDL mouse event is not dropped on Xvfb
+    # (there is no window manager).
+    sr = run(["xdotool", "search", "--onlyvisible", "--name", "ZineROM"], timeout=10)
+    for wid in sr.stdout.split():
+        run(["xdotool", "windowfocus", wid], timeout=10)
+        break
     r = run(["xdotool", "mousemove", "--sync", str(rx), str(ry), "click", "1"], timeout=10)
     return r.returncode == 0
 
@@ -265,8 +271,7 @@ def authorize(deadline):
             write_state()
             log("ADB approved by click at %d,%d" % (gx, gy))
             return True
-        adb_disconnect()
-        time.sleep(0.2)
+        # Keep the transport connected; disconnecting can reset the dialog.
         return False
 
     def approve_by_keys(i):
@@ -303,14 +308,16 @@ def authorize(deadline):
                 save_xwd_png("adb-auth")
                 log("ADB is unauthorized: saved adb-auth.png; approving on screen")
                 saved_shot = True
-            if key_idx < len(KEY_TRIES):
-                if approve_by_keys(key_idx):
-                    return True
-                key_idx += 1
-            elif click_idx < len(AUTH_CLICKS):
+            # Try the exact Allow-button click first: keyboard focus on the
+            # dialog is unpredictable and some keys can cancel the dialog.
+            if click_idx < len(AUTH_CLICKS):
                 if approve_by_click(click_idx):
                     return True
                 click_idx += 1
+            elif key_idx < len(KEY_TRIES):
+                if approve_by_keys(key_idx):
+                    return True
+                key_idx += 1
             else:
                 passes += 1
                 if passes == 1:
@@ -322,6 +329,7 @@ def authorize(deadline):
                     passes = 0
                 key_idx = 0
                 click_idx = 0
+                save_xwd_png("adb-auth-pass")
                 adb_disconnect()
                 time.sleep(0.5)
                 adb_connect()
